@@ -140,6 +140,10 @@ private:
     /// OWASP 2023+ floor for PBKDF2-HMAC-SHA256; ~250ms per addKey on a 2024 laptop.
     static constexpr int kPbkdf2Iterations = 600'000;
 
+    /// Vimaana GCS: MAVLink signing feature removed from the app. When true, no keys are added, stored,
+    /// loaded, exported or auto-detected, and any previously stored keys are wiped on startup.
+    static constexpr bool kVimaanaSigningDisabled = true;
+
     static constexpr int kSigningKeySize = MAVLinkSigning::kSigningKeySize;
     static constexpr int kMaxKeys = 64;
     /// Mirrored in QML acceptButtonEnabled — keep in sync.

@@ -77,17 +77,6 @@
             ]
         },
         {
-            "component": "SigningKeyManager",
-            "sectionName": "Signing Key",
-            "keywords": [
-                "signing",
-                "encryption",
-                "key",
-                "security",
-                "mavlink2"
-            ]
-        },
-        {
             "component": "MavlinkLinkStatus",
             "sectionName": "Link Status",
             "keywords": [
