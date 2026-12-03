@@ -14,9 +14,6 @@
 
 QGC_LOGGING_CATEGORY(VehicleSigningControllerLog, "Vehicle.SigningController")
 
-// Vimaana GCS: MAVLink signing feature removed from the app.
-static constexpr bool kVimaanaSigningDisabled = true;
-
 VehicleSigningController::VehicleSigningController(Vehicle* vehicle) : QObject(vehicle), _vehicle(vehicle)
 {
     qCDebug(VehicleSigningControllerLog) << "VehicleSigningController ctor — vehicle" << _vehicle->id();
@@ -201,11 +198,6 @@ bool VehicleSigningController::_sendSetupSigning(const SharedLinkInterfacePtr& s
 
 void VehicleSigningController::enable(const QString& keyName)
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — never send SETUP_SIGNING to the vehicle.
-    if (kVimaanaSigningDisabled) {
-        qCDebug(VehicleSigningControllerLog) << "MAVLink signing is disabled in Vimaana GCS";
-        return;
-    }
     const SharedLinkInterfacePtr sharedLink = _activeLink("enable");
     if (!sharedLink) {
         return;
@@ -241,11 +233,6 @@ void VehicleSigningController::enable(const QString& keyName)
 
 void VehicleSigningController::disable()
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — never send SETUP_SIGNING to the vehicle.
-    if (kVimaanaSigningDisabled) {
-        qCDebug(VehicleSigningControllerLog) << "MAVLink signing is disabled in Vimaana GCS";
-        return;
-    }
     const SharedLinkInterfacePtr sharedLink = _activeLink("disable");
     if (!sharedLink) {
         return;

@@ -146,12 +146,6 @@ bool MAVLinkSigningKeys::_validateNewKey(const QString& name) const
 
 bool MAVLinkSigningKeys::addKey(const QString& name, const QString& passphrase)
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — keys can't be added.
-    if (kVimaanaSigningDisabled) {
-        Q_UNUSED(name);
-        Q_UNUSED(passphrase);
-        return false;
-    }
     if (passphrase.size() < kMinPassphraseLength) {
         qCWarning(MAVLinkSigningKeysLog) << "Passphrase must be at least" << kMinPassphraseLength << "characters";
         return false;
@@ -179,12 +173,6 @@ bool MAVLinkSigningKeys::addKey(const QString& name, const QString& passphrase)
 
 bool MAVLinkSigningKeys::addRawKey(const QString& name, const QString& hexKey)
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — keys can't be added.
-    if (kVimaanaSigningDisabled) {
-        Q_UNUSED(name);
-        Q_UNUSED(hexKey);
-        return false;
-    }
     if (hexKey.isEmpty()) {
         qCWarning(MAVLinkSigningKeysLog) << "Hex key must not be empty";
         return false;
@@ -208,10 +196,6 @@ bool MAVLinkSigningKeys::addRawKey(const QString& name, const QString& hexKey)
 
 QString MAVLinkSigningKeys::generateRandomHexKey()
 {
-    // Vimaana GCS: MAVLink signing feature is disabled.
-    if (kVimaanaSigningDisabled) {
-        return QString();
-    }
     // Generate into aligned buffer then copy — QByteArray::data() may not be 4-byte aligned
     std::array<quint32, 8> aligned{};
     QRandomGenerator::system()->fillRange(aligned.data(), aligned.size());
@@ -221,22 +205,9 @@ QString MAVLinkSigningKeys::generateRandomHexKey()
 
 QString MAVLinkSigningKeys::keyHexByName(const QString& name) const
 {
-    // Vimaana GCS: never expose signing key material.
-    if (kVimaanaSigningDisabled) {
-        Q_UNUSED(name);
-        return QString();
-    }
-    const auto key = keyBytesByName(name);
-    if (!key) {
-        return {};
-    }
-    QByteArray bytes(reinterpret_cast<const char*>(key->data()), key->size());
-    QByteArray hex = bytes.toHex();
-    QString result = QString::fromLatin1(hex);
-    // Wipe both intermediates; toHex() output also contains the key in encoded form.
-    QGC::secureZero(bytes);
-    QGC::secureZero(hex);
-    return result;
+    // Vimaana GCS: key export removed — never return key bytes.
+    Q_UNUSED(name);
+    return QString();
 }
 
 void MAVLinkSigningKeys::removeKey(const QString& name)
@@ -268,10 +239,6 @@ void MAVLinkSigningKeys::removeAllKeys()
 
 void MAVLinkSigningKeys::_save()
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — never persist keys.
-    if (kVimaanaSigningDisabled) {
-        return;
-    }
     // No cross-process lock: RunGuard enforces single-instance, so the keystore has no concurrent writer.
     QSettings settings;
     settings.beginGroup(kSettingsGroup);
@@ -370,12 +337,6 @@ QHash<QString, uint64_t> MAVLinkSigningKeys::_snapshotAllTimestamps() const
 
 QString MAVLinkSigningKeys::tryDetectKey(SigningController* controller, const mavlink_message_t& message)
 {
-    // Vimaana GCS: MAVLink signing feature is disabled — never auto-enable signing.
-    if (kVimaanaSigningDisabled) {
-        Q_UNUSED(controller);
-        Q_UNUSED(message);
-        return QString();
-    }
     if (!controller || !MAVLinkSigning::isMessageSigned(message)) {
         return QString();
     }
@@ -433,15 +394,6 @@ void MAVLinkSigningKeys::_load()
     _keyIndex.clear();
 
     QSettings settings;
-
-    // Vimaana GCS: MAVLink signing feature is disabled. Wipe any keys saved by an older build so no
-    // key material stays on the device, and don't load anything.
-    if (kVimaanaSigningDisabled) {
-        settings.remove(kSettingsGroup);
-        settings.sync();
-        return;
-    }
-
     settings.beginGroup(kSettingsGroup);
     const QStringList manifest = settings.value(kManifestKey).toStringList();
     for (const QString& name : manifest) {

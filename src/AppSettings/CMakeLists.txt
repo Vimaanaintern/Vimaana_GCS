@@ -130,6 +130,7 @@ qt_add_qml_module(
               MapProviderSettings.qml
               MavlinkActionSettings.qml
               MavlinkLinkStatus.qml
+              SigningKeyManager.qml
               MockLink.qml
               MockLinkSettings.qml
               NmeaGpsSettings.qml

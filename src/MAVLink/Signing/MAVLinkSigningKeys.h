@@ -74,16 +74,18 @@ public:
     /// Cryptographically random 64-char hex string (32 bytes).
     Q_INVOKABLE static QString generateRandomHexKey();
 
-    Q_INVOKABLE void removeKey(const QString& name);
+    /// Vimaana GCS: not exposed to QML — keys can't be deleted from the app UI.
+    void removeKey(const QString& name);
 
     /// Used by tests and full reset.
-    Q_INVOKABLE void removeAllKeys();
+    void removeAllKeys();
 
     /// True if any connected vehicle is using the key with the given name.
     Q_INVOKABLE bool isKeyInUse(const QString& name) const;
 
-    /// Hex-encoded key bytes for export (empty if not found).
-    Q_INVOKABLE QString keyHexByName(const QString& name) const;
+    /// Vimaana GCS: key export removed — not exposed to QML and always returns an empty string,
+    /// so key material can never leave the app.
+    QString keyHexByName(const QString& name) const;
 
     /// Key entry at the given index, or nullptr if invalid.
     MAVLinkSigningKey* keyAt(int index) const;
@@ -139,10 +141,6 @@ private:
     static constexpr QByteArrayView kPbkdf2Salt = QByteArrayView("QGroundControl-MAVLink-Signing-v1");
     /// OWASP 2023+ floor for PBKDF2-HMAC-SHA256; ~250ms per addKey on a 2024 laptop.
     static constexpr int kPbkdf2Iterations = 600'000;
-
-    /// Vimaana GCS: MAVLink signing feature removed from the app. When true, no keys are added, stored,
-    /// loaded, exported or auto-detected, and any previously stored keys are wiped on startup.
-    static constexpr bool kVimaanaSigningDisabled = true;
 
     static constexpr int kSigningKeySize = MAVLinkSigning::kSigningKeySize;
     static constexpr int kMaxKeys = 64;

@@ -275,7 +275,7 @@ public:
     Q_PROPERTY(quint64  vehicleUID                  READ vehicleUID                 NOTIFY vehicleUIDChanged)
     Q_PROPERTY(QString  vehicleUIDStr               READ vehicleUIDStr              NOTIFY vehicleUIDChanged)
 
-    // Vimaana GCS: signingController intentionally NOT exposed to QML (MAVLink signing feature removed).
+    Q_PROPERTY(VehicleSigningController* signingController READ signingController CONSTANT)
 
     /// Resets link status counters
     Q_INVOKABLE void resetCounters  ();
