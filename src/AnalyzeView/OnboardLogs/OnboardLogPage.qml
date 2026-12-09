@@ -118,105 +118,116 @@ AnalyzePage {
                 }
             }
 
-            ColumnLayout {
-                spacing: ScreenTools.defaultFontPixelWidth
-                Layout.alignment: Qt.AlignTop
+            // Vimaana GCS: buttons scroll on short (phone) screens so Erase All / Cancel are always reachable.
+            QGCFlickable {
+                Layout.fillHeight: true
                 Layout.fillWidth: false
+                Layout.preferredWidth: buttonColumn.implicitWidth
+                contentWidth: buttonColumn.implicitWidth
+                contentHeight: buttonColumn.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                clip: true
 
-                QGCButton {
-                    objectName: "onboardLog_refreshButton"
-                    Layout.fillWidth: true
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs
-                    text: qsTr("Refresh")
+                ColumnLayout {
+                    id: buttonColumn
+                    width: parent.width
+                    spacing: ScreenTools.defaultFontPixelWidth
 
-                    onClicked: {
-                        if (!QGroundControl.multiVehicleManager.activeVehicle || QGroundControl.multiVehicleManager.activeVehicle.isOfflineEditingVehicle) {
-                            QGroundControl.showMessageDialog(onboardLogPage, qsTr("Onboard Log Refresh"), qsTr("You must be connected to a vehicle in order to download onboard logs."))
-                            return
-                        }
+                    QGCButton {
+                        objectName: "onboardLog_refreshButton"
+                        Layout.fillWidth: true
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs
+                        text: qsTr("Refresh")
 
-                        OnboardLogController.refresh()
-                    }
-                }
+                        onClicked: {
+                            if (!QGroundControl.multiVehicleManager.activeVehicle || QGroundControl.multiVehicleManager.activeVehicle.isOfflineEditingVehicle) {
+                                QGroundControl.showMessageDialog(onboardLogPage, qsTr("Onboard Log Refresh"), qsTr("You must be connected to a vehicle in order to download onboard logs."))
+                                return
+                            }
 
-                QGCButton {
-                    objectName: "onboardLog_selectAllButton"
-                    Layout.fillWidth: true
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 0)
-                    text: OnboardLogController.allLogsSelected ? qsTr("Deselect All") : qsTr("Select All")
-                    onClicked: OnboardLogController.selectAll(!OnboardLogController.allLogsSelected)
-                }
-
-                QGCButton {
-                    objectName: "onboardLog_downloadButton"
-                    Layout.fillWidth: true
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.selectedCount > 0)
-                    text: qsTr("Download")
-
-                    onClicked: {
-                        if (ScreenTools.isMobile) {
-                            OnboardLogController.download()
-                            return
-                        }
-
-                        fileDialog.title = qsTr("Select save directory")
-                        fileDialog.folder = QGroundControl.settingsManager.appSettings.logSavePath
-                        fileDialog.selectFolder = true
-                        fileDialog.openForLoad()
-                    }
-
-                    QGCFileDialog {
-                        id: fileDialog
-                        onAcceptedForLoad: (file) => {
-                            OnboardLogController.download(file)
-                            close()
+                            OnboardLogController.refresh()
                         }
                     }
-                }
 
-                QGCButton {
-                    objectName: "onboardLog_sortButton"
-                    Layout.fillWidth: true
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 1)
-                    text: OnboardLogController.sortAscending ? qsTr("Sort Descending") : qsTr("Sort Ascending")
-                    onClicked: OnboardLogController.toggleSortByDate()
-                }
+                    QGCButton {
+                        objectName: "onboardLog_selectAllButton"
+                        Layout.fillWidth: true
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 0)
+                        text: OnboardLogController.allLogsSelected ? qsTr("Deselect All") : qsTr("Select All")
+                        onClicked: OnboardLogController.selectAll(!OnboardLogController.allLogsSelected)
+                    }
 
-                QGCButton {
-                    objectName: "onboardLog_eraseSelectedButton"
-                    Layout.fillWidth: true
-                    visible: OnboardLogController.transport === "ftp"
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.selectedCount > 0)
-                    text: qsTr("Erase Selected")
-                    onClicked: QGroundControl.showMessageDialog(
-                        onboardLogPage,
-                        qsTr("Delete Selected Onboard Log Files"),
-                        qsTr("The selected onboard log files will be erased permanently. Is this really what you want?"),
-                        Dialog.Yes | Dialog.No,
-                        function() { OnboardLogController.eraseSelected() }
-                    )
-                }
+                    QGCButton {
+                        objectName: "onboardLog_downloadButton"
+                        Layout.fillWidth: true
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.selectedCount > 0)
+                        text: qsTr("Download")
 
-                QGCButton {
-                    objectName: "onboardLog_eraseAllButton"
-                    Layout.fillWidth: true
-                    enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 0)
-                    text: qsTr("Erase All")
-                    onClicked: QGroundControl.showMessageDialog(
-                        onboardLogPage,
-                        qsTr("Delete All Onboard Log Files"),
-                        qsTr("All onboard log files will be erased permanently. Is this really what you want?"),
-                        Dialog.Yes | Dialog.No,
-                        function() { OnboardLogController.eraseAll() }
-                    )
-                }
+                        onClicked: {
+                            if (ScreenTools.isMobile) {
+                                OnboardLogController.download()
+                                return
+                            }
 
-                QGCButton {
-                    objectName: "onboardLog_cancelButton"
-                    Layout.fillWidth: true
-                    text: qsTr("Cancel")
-                    enabled: OnboardLogController.requestingList || OnboardLogController.downloadingLogs
-                    onClicked: OnboardLogController.cancel()
+                            fileDialog.title = qsTr("Select save directory")
+                            fileDialog.folder = QGroundControl.settingsManager.appSettings.logSavePath
+                            fileDialog.selectFolder = true
+                            fileDialog.openForLoad()
+                        }
+
+                        QGCFileDialog {
+                            id: fileDialog
+                            onAcceptedForLoad: (file) => {
+                                OnboardLogController.download(file)
+                                close()
+                            }
+                        }
+                    }
+
+                    QGCButton {
+                        objectName: "onboardLog_sortButton"
+                        Layout.fillWidth: true
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 1)
+                        text: OnboardLogController.sortAscending ? qsTr("Sort Descending") : qsTr("Sort Ascending")
+                        onClicked: OnboardLogController.toggleSortByDate()
+                    }
+
+                    QGCButton {
+                        objectName: "onboardLog_eraseSelectedButton"
+                        Layout.fillWidth: true
+                        visible: OnboardLogController.transport === "ftp"
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.selectedCount > 0)
+                        text: qsTr("Erase Selected")
+                        onClicked: QGroundControl.showMessageDialog(
+                            onboardLogPage,
+                            qsTr("Delete Selected Onboard Log Files"),
+                            qsTr("The selected onboard log files will be erased permanently. Is this really what you want?"),
+                            Dialog.Yes | Dialog.No,
+                            function() { OnboardLogController.eraseSelected() }
+                        )
+                    }
+
+                    QGCButton {
+                        objectName: "onboardLog_eraseAllButton"
+                        Layout.fillWidth: true
+                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 0)
+                        text: qsTr("Erase All")
+                        onClicked: QGroundControl.showMessageDialog(
+                            onboardLogPage,
+                            qsTr("Delete All Onboard Log Files"),
+                            qsTr("All onboard log files will be erased permanently. Is this really what you want?"),
+                            Dialog.Yes | Dialog.No,
+                            function() { OnboardLogController.eraseAll() }
+                        )
+                    }
+
+                    QGCButton {
+                        objectName: "onboardLog_cancelButton"
+                        Layout.fillWidth: true
+                        text: qsTr("Cancel")
+                        enabled: OnboardLogController.requestingList || OnboardLogController.downloadingLogs
+                        onClicked: OnboardLogController.cancel()
+                    }
                 }
             }
         }

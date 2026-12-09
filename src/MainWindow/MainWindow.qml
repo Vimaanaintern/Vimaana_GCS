@@ -427,11 +427,13 @@ ApplicationWindow {
             anchors.top:    parent.top
             height:         ScreenTools.toolbarHeight
             color:          qgcPal.toolbarBackground
+            clip:           true    // Vimaana GCS: never let the logo/title spill off the top of the screen
 
             RowLayout {
                 id:                 toolDrawerToolbarLayout
                 anchors.leftMargin: ScreenTools.defaultFontPixelWidth
                 anchors.left:       parent.left
+                anchors.right:      parent.right
                 anchors.top:        parent.top
                 anchors.bottom:     parent.bottom
                 spacing:            ScreenTools.defaultFontPixelWidth
@@ -439,16 +441,20 @@ ApplicationWindow {
                 QGCToolBarButton {
                     id: qgcButton
                     objectName: "toolbar_qgcLogo"
-                    height: parent.height
+                    Layout.fillHeight: true     // Vimaana GCS: keep logo inside the toolbar (same as Fly view)
                     icon.source: "/res/QGCLogoFull.svg"
                     logo: true
                     onClicked: mainWindow.showToolSelectDialog()
                 }
 
                 QGCLabel {
-                    id:             toolbarDrawerText
-                    text:           toolDrawer.toolTitle
-                    font.pointSize: ScreenTools.largeFontPointSize
+                    id:                 toolbarDrawerText
+                    text:               toolDrawer.toolTitle
+                    // Vimaana GCS: fixed, smaller title so it always fits the toolbar on phones
+                    font.pointSize:     ScreenTools.isMobile ? ScreenTools.mediumFontPointSize : ScreenTools.largeFontPointSize
+                    elide:              Text.ElideRight
+                    Layout.fillWidth:   true
+                    Layout.alignment:   Qt.AlignVCenter
                 }
             }
         }
