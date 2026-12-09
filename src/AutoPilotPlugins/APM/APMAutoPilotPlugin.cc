@@ -41,6 +41,9 @@
 #include "SerialLink.h"
 #endif
 
+// Vimaana GCS: RC calibration removed from the app.
+static constexpr bool kVimaanaShowRadioSetup = false;
+
 QGC_LOGGING_CATEGORY(APMAutoPilotPluginLog, "AutoPilotPlugins.APM.apmautopilotplugin")
 
 APMAutoPilotPlugin::APMAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
@@ -66,7 +69,8 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
             _airframeComponent->setupTriggerSignals();
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_airframeComponent)));
 
-            if (_vehicle->supports()->radio()) {
+            // Vimaana GCS: RC (Radio) calibration page removed.
+            if (kVimaanaShowRadioSetup && _vehicle->supports()->radio()) {
                 _radioComponent = new APMRadioComponent(_vehicle, this);
                 _radioComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_radioComponent)));

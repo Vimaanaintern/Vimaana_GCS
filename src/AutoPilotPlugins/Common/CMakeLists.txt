@@ -42,7 +42,6 @@ qt_add_qml_module(AutoPilotPluginsCommonModule
         ScriptingComponent.qml
         JoystickComponentSummary.qml
         MotorComponent.qml
-        RadioComponent.qml
         SyslinkComponent.qml
     NO_PLUGIN
 )

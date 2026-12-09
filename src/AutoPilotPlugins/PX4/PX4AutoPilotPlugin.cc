@@ -15,6 +15,9 @@
 
 #include <algorithm>
 
+// Vimaana GCS: RC calibration removed from the app.
+static constexpr bool kVimaanaShowRadioSetup = false;
+
 QGC_LOGGING_CATEGORY(PX4AutoPilotPluginLog, "Vehicle.Actuators.PX4AutoPilotPlugin")
 
 PX4AutoPilotPlugin::PX4AutoPilotPlugin(Vehicle* vehicle, QObject* parent)
@@ -65,9 +68,12 @@ const QVariantList& PX4AutoPilotPlugin::vehicleComponents(void)
                     _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_sensorsComponent)));
                 }
 
-                _radioComponent = new PX4RadioComponent(_vehicle, this, this);
-                _radioComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_radioComponent)));
+                // Vimaana GCS: RC (Radio) calibration page removed.
+                if (kVimaanaShowRadioSetup) {
+                    _radioComponent = new PX4RadioComponent(_vehicle, this, this);
+                    _radioComponent->setupTriggerSignals();
+                    _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_radioComponent)));
+                }
 
                 _flightModesComponent = new FlightModesComponent(_vehicle, this, this);
                 _flightModesComponent->setupTriggerSignals();

@@ -9,6 +9,9 @@
 QGC_LOGGING_CATEGORY(RadioComponentControllerLog, "AutoPilotPlugins.RadioComponentController")
 QGC_LOGGING_CATEGORY(RadioComponentControllerVerboseLog, "AutoPilotPlugins.RadioComponentController:verbose")
 
+// Vimaana GCS: RC calibration removed — never write RC calibration/reverse parameters.
+static constexpr bool kVimaanaRcCalibrationDisabled = true;
+
 RadioComponentController::RadioComponentController(QObject *parent)
     : RemoteControlCalibrationController(parent)
 {
@@ -91,6 +94,9 @@ bool RadioComponentController::_channelReversedParamValue(int channel)
 
 void RadioComponentController::_setChannelReversedParamValue(int channel, bool reversed)
 {
+    if (kVimaanaRcCalibrationDisabled) {
+        return;
+    }
     Fact *const paramFact = getParameterFact(ParameterManager::defaultComponentId, _revParamFormat.arg(channel+1));
     if (paramFact) {
         if (_revParamIsBool) {
@@ -103,6 +109,10 @@ void RadioComponentController::_setChannelReversedParamValue(int channel, bool r
 
 void RadioComponentController::_saveStoredCalibrationValues()
 {
+    if (kVimaanaRcCalibrationDisabled) {
+        qCWarning(RadioComponentControllerLog) << "RC calibration is disabled in Vimaana GCS";
+        return;
+    }
     if (!_vehicle->px4Firmware() && ((_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) || _vehicle->multiRotor()) && _rgChannelInfo[_rgFunctionChannelMapping[stickFunctionThrottle]].channelReversed) {
         // A reversed throttle could lead to dangerous power up issues if the firmware doesn't handle it absolutely correctly in all places.
         // So in this case fail the calibration for anything other than PX4 which is known to be able to handle this correctly.
