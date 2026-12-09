@@ -128,8 +128,6 @@ qt_add_qml_module(QGroundControlControlsModule
         MissionCommandDialog.qml
         MvPanelPage.qml
         OfflineMapButton.qml
-        ParameterDiffDialog.qml
-        ParameterEditor.qml
         ParameterEditorDialog.qml
         PIDTuning.qml
         PipState.qml

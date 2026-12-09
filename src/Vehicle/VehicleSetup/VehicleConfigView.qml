@@ -216,7 +216,7 @@ Rectangle {
     }
 
     function showParametersPanel() {
-        showPanel("parameters", "qrc:/qml/QGroundControl/VehicleSetup/SetupParameterEditor.qml")
+        // Vimaana GCS: Parameters page removed — parameters can't be viewed/edited as a list.
     }
 
     function showVehicleComponentPanel(vehicleComponent) {
@@ -399,7 +399,7 @@ Rectangle {
                     objectName: "vehicleConfig_summaryDivider"
                     visible:    summaryButton.visible &&
                                 (vehicleConfigView._anyComponentVisible() || opticalFlowButton.visible ||
-                                 parametersButton.visible || firmwareButton.visible)
+                                 firmwareButton.visible)
                 }
 
                 // Vehicle component tree
@@ -543,22 +543,10 @@ Rectangle {
                 SidebarDivider {
                     objectName: "vehicleConfig_componentsDivider"
                     visible:    (vehicleConfigView._anyComponentVisible() || opticalFlowButton.visible) &&
-                                (parametersButton.visible || firmwareButton.visible)
+                                (firmwareButton.visible)
                 }
 
-                ConfigButton {
-                    id:                 parametersButton
-                    objectName:         "vehicleConfig_parametersButton"
-                    visible:            QGroundControl.multiVehicleManager.parameterReadyVehicleAvailable &&
-                                        !_activeVehicle.usingHighLatencyLink &&
-                                        _corePlugin.showAdvancedUI &&
-                                        vehicleConfigView._searchQuery.trim() === ""
-                    text:               qsTr("Parameters")
-                    Layout.fillWidth:   true
-                    icon.source:        "/qmlimages/subMenuButtonImage.png"
-                    checked:            vehicleConfigView._selectedSpecial === "parameters"
-                    onClicked:          showPanel("parameters", "qrc:/qml/QGroundControl/VehicleSetup/SetupParameterEditor.qml")
-                }
+                // Vimaana GCS: "Parameters" button removed.
 
                 ConfigButton {
                     id:                 firmwareButton

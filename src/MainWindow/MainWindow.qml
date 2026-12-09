@@ -162,8 +162,8 @@ ApplicationWindow {
     }
 
     function showVehicleConfigParametersPage() {
+        // Vimaana GCS: Parameters page removed — open Vehicle Configuration only.
         showVehicleConfig()
-        toolDrawerLoader.item.showParametersPanel()
     }
 
     function showKnownVehicleComponentConfigPage(knownVehicleComponent) {

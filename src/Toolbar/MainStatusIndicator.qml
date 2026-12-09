@@ -465,11 +465,7 @@ RowLayout {
 
                         onLinkActivated: (link) => {
                             if (link.startsWith('param://')) {
-                                var paramName = link.substr(8);
-                                fact = controller.getParameterFact(-1, paramName, true)
-                                if (fact != null) {
-                                    paramEditorDialogFactory.open()
-                                }
+                                // Vimaana GCS: parameter editing removed — param links do nothing.
                             } else {
                                 Qt.openUrlExternally(link);
                             }
@@ -477,22 +473,6 @@ RowLayout {
 
                         FactPanelController {
                             id: controller
-                        }
-
-                        QGCPopupDialogFactory {
-                            id: paramEditorDialogFactory
-
-                            dialogComponent: paramEditorDialogComponent
-                        }
-
-                        Component {
-                            id: paramEditorDialogComponent
-
-                            ParameterEditorDialog {
-                                title:          qsTr("Edit Parameter")
-                                fact:           description.fact
-                                destroyOnClose: true
-                            }
                         }
                     }
                 }

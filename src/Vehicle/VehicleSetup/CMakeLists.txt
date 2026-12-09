@@ -43,7 +43,6 @@ qt_add_qml_module(VehicleSetupModule
         RemoteControlCalibration.qml
         RemoteControlChannelMonitor.qml
         RemoteControlChannelValueDisplay.qml
-        SetupParameterEditor.qml
         VehicleConfigView.qml
         VehicleSummary.qml
     NO_PLUGIN

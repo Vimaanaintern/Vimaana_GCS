@@ -9,6 +9,9 @@
 
 QGC_LOGGING_CATEGORY(ParameterEditorControllerLog, "QMLControls.ParameterEditorController")
 
+// Vimaana GCS: Parameters page removed — bulk send / load-from-file / reset-all are blocked.
+static constexpr bool kVimaanaParamEditorDisabled = true;
+
 ParameterTableModel::ParameterTableModel(QObject* parent)
     : QAbstractTableModel(parent)
 {
@@ -399,6 +402,10 @@ void ParameterEditorController::_updateDiffSelectedCount()
 
 void ParameterEditorController::sendDiff(void)
 {
+    if (kVimaanaParamEditorDisabled) {
+        qCWarning(ParameterEditorControllerLog) << "Parameter editing is disabled in Vimaana GCS";
+        return;
+    }
     int sentCount = 0;
     int uncheckedCount = 0;
 
@@ -433,6 +440,10 @@ void ParameterEditorController::sendDiff(void)
 
 bool ParameterEditorController::buildDiffFromFile(const QString& filename)
 {
+    if (kVimaanaParamEditorDisabled) {
+        qCWarning(ParameterEditorControllerLog) << "Parameter editing is disabled in Vimaana GCS";
+        return false;
+    }
     QFile file(filename);
 
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -638,12 +649,20 @@ void ParameterEditorController::refresh(void)
 
 void ParameterEditorController::resetAllToDefaults(void)
 {
+    if (kVimaanaParamEditorDisabled) {
+        qCWarning(ParameterEditorControllerLog) << "Parameter editing is disabled in Vimaana GCS";
+        return;
+    }
     _parameterMgr->resetAllParametersToDefaults();
     refresh();
 }
 
 void ParameterEditorController::resetAllToVehicleConfiguration(void)
 {
+    if (kVimaanaParamEditorDisabled) {
+        qCWarning(ParameterEditorControllerLog) << "Parameter editing is disabled in Vimaana GCS";
+        return;
+    }
     _parameterMgr->resetAllToVehicleConfiguration();
     refresh();
 }
