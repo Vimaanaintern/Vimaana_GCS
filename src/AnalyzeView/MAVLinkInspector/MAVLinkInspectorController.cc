@@ -12,6 +12,9 @@
 
 QGC_LOGGING_CATEGORY(MAVLinkInspectorControllerLog, "AnalyzeView.MAVLinkInspectorController")
 
+// Vimaana GCS: MAVLink Inspector removed — never change message rates on the vehicle.
+static constexpr bool kVimaanaSetRateDisabled = true;
+
 MAVLinkInspectorController::TimeScale_st::TimeScale_st(const QString &label_, uint32_t timeScale_)
     : label(label_)
     , timeScale(timeScale_)
@@ -234,6 +237,11 @@ void MAVLinkInspectorController::setActiveSystem(int systemId)
 
 void MAVLinkInspectorController::setMessageInterval(int32_t rate) const
 {
+    if (kVimaanaSetRateDisabled) {
+        Q_UNUSED(rate);
+        return;
+    }
+
     if (!_activeSystem) {
         return;
     }

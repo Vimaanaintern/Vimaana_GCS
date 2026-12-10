@@ -23,7 +23,6 @@ qt_add_qml_module(AnalyzeViewModule
     QML_FILES
         AnalyzePage.qml
         AnalyzeView.qml
-        MAVLinkConsole/MAVLinkConsolePage.qml
         MAVLinkInspector/MAVLinkChart.qml
         MAVLinkInspector/MAVLinkMessageButton.qml
         MAVLinkInspector/MAVLinkInspectorPage.qml
@@ -37,8 +36,6 @@ qt_add_qml_module(AnalyzeViewModule
 # extension (consumer is QGCCorePlugin.cc).
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/GeoTag/GeoTagIcon.svg"
     PROPERTIES QT_RESOURCE_ALIAS "GeoTagIcon.svg")
-set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/MAVLinkConsole/MAVLinkConsoleIcon.svg"
-    PROPERTIES QT_RESOURCE_ALIAS "MAVLinkConsoleIcon.svg")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/MAVLinkInspector/MAVLinkInspector.svg"
     PROPERTIES QT_RESOURCE_ALIAS "MAVLinkInspector.svg")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/OnboardLogs/OnboardLogIcon.svg"
@@ -52,7 +49,6 @@ qt_add_resources(${CMAKE_PROJECT_NAME} analyzeview_qmlimages
     FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/FloatingWindow.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/GeoTag/GeoTagIcon.svg"
-        "${CMAKE_CURRENT_SOURCE_DIR}/MAVLinkConsole/MAVLinkConsoleIcon.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/MAVLinkInspector/MAVLinkInspector.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/OnboardLogs/OnboardLogIcon.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Vibration/VibrationPageIcon.png"

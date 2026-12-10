@@ -13,6 +13,9 @@
 
 QGC_LOGGING_CATEGORY(MAVLinkConsoleControllerLog, "AnalyzeView.MAVLinkConsoleController")
 
+// Vimaana GCS: MAVLink Console removed — never send shell commands (SERIAL_CONTROL) to the vehicle.
+static constexpr bool kVimaanaConsoleDisabled = true;
+
 MAVLinkConsoleController::MAVLinkConsoleController(QObject* parent)
     : QStringListModel(parent)
     , _palette(new QGCPalette(this))
@@ -134,6 +137,12 @@ void MAVLinkConsoleController::_receiveData(uint8_t device, uint8_t flags, uint1
 
 void MAVLinkConsoleController::_sendSerialData(const QByteArray& data, bool close)
 {
+    if (kVimaanaConsoleDisabled) {
+        Q_UNUSED(data);
+        Q_UNUSED(close);
+        return;
+    }
+
     if (!_vehicle) {
         qCWarning(MAVLinkConsoleControllerLog) << "_sendSerialData called with no active vehicle";
         return;
