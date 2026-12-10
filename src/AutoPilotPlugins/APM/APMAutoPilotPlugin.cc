@@ -44,6 +44,14 @@
 // Vimaana GCS: RC calibration removed from the app.
 static constexpr bool kVimaanaShowRadioSetup = false;
 
+// Vimaana GCS: Frame, Flight Modes, ESC, Flight Safety and Failsafes pages removed from the app.
+// These components are never created, so their pages, summaries and controllers can't change any parameter.
+static constexpr bool kVimaanaShowFrameSetup        = false;
+static constexpr bool kVimaanaShowFlightModesSetup  = false;
+static constexpr bool kVimaanaShowESCSetup          = false;
+static constexpr bool kVimaanaShowFlightSafetySetup = false;
+static constexpr bool kVimaanaShowFailsafesSetup    = false;
+
 QGC_LOGGING_CATEGORY(APMAutoPilotPluginLog, "AutoPilotPlugins.APM.apmautopilotplugin")
 
 APMAutoPilotPlugin::APMAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
@@ -65,9 +73,11 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
 {
     if (_components.isEmpty() && !_incorrectParameterVersion) {
         if (_vehicle->parameterManager()->parametersReady()) {
-            _airframeComponent = new APMAirframeComponent(_vehicle, this);
-            _airframeComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_airframeComponent)));
+            if (kVimaanaShowFrameSetup) {
+                _airframeComponent = new APMAirframeComponent(_vehicle, this);
+                _airframeComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_airframeComponent)));
+            }
 
             // Vimaana GCS: RC (Radio) calibration page removed.
             if (kVimaanaShowRadioSetup && _vehicle->supports()->radio()) {
@@ -77,7 +87,7 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
             }
 
             // No flight modes component for Sub versions 3.5 and up
-            if (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 0) < 0)) {
+            if (kVimaanaShowFlightModesSetup && (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 0) < 0))) {
                 _flightModesComponent = new APMFlightModesComponent(_vehicle, this);
                 _flightModesComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightModesComponent)));
@@ -98,8 +108,9 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_powerComponent)));
 
             // ESC page is blank without the motor PWM params (e.g. fixed-wing Plane)
-            if (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("MOT_PWM_TYPE")) ||
-                _vehicle->parameterManager()->parameterExists(-1, QStringLiteral("Q_M_PWM_TYPE"))) {
+            if (kVimaanaShowESCSetup &&
+                (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("MOT_PWM_TYPE")) ||
+                 _vehicle->parameterManager()->parameterExists(-1, QStringLiteral("Q_M_PWM_TYPE")))) {
                 _escComponent = new APMESCComponent(_vehicle, this);
                 _escComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_escComponent)));
@@ -117,13 +128,17 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_servoComponent)));
             }
 
-            _flightSafetyComponent = new APMFlightSafetyComponent(_vehicle, this);
-            _flightSafetyComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightSafetyComponent)));
+            if (kVimaanaShowFlightSafetySetup) {
+                _flightSafetyComponent = new APMFlightSafetyComponent(_vehicle, this);
+                _flightSafetyComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightSafetyComponent)));
+            }
 
-            _failsafesComponent = new APMFailsafesComponent(_vehicle, this);
-            _failsafesComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_failsafesComponent)));
+            if (kVimaanaShowFailsafesSetup) {
+                _failsafesComponent = new APMFailsafesComponent(_vehicle, this);
+                _failsafesComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_failsafesComponent)));
+            }
 
 #ifdef QT_DEBUG
             if ((qobject_cast<ArduCopterFirmwarePlugin*>(_vehicle->firmwarePlugin()) || qobject_cast<ArduRoverFirmwarePlugin*>(_vehicle->firmwarePlugin())) &&

@@ -117,19 +117,11 @@ qt_add_qml_module(AutoPilotPluginsAPMModule
         ${_apm_config_generated_qml}
 
         # Hand-coded pages and components
-        APMAirframeComponent.qml
-        APMAirframeComponentSummary.qml
         APMAirspeedComponent.qml
         APMAirspeedComponentSummary.qml
         APMBatteryParams.qml
         APMCalcAmpsPerVoltDialog.qml
         APMCalcVoltageDividerDialog.qml
-        APMESCComponent.qml
-        APMESCComponentSummary.qml
-        APMFailsafesComponentSummary.qml
-        APMFailsafesComponentSummarySub.qml
-        APMFlightModesComponent.qml
-        APMFlightModesComponentSummary.qml
         APMFollowComponent.qml
         APMFollowComponentSummary.qml
         APMGimbalComponent.qml
@@ -144,9 +136,6 @@ qt_add_qml_module(AutoPilotPluginsAPMModule
         APMPowerComponentSummary.qml
         APMRadioComponentSummary.qml
         APMRemoteSupportComponent.qml
-        APMFlightSafetyComponentSub.qml
-        APMFlightSafetyComponentSummary.qml
-        APMFlightSafetyComponentSummarySub.qml
         APMSensorsComponent.qml
         APMSensorsComponentSummary.qml
         APMSensorIdDecoder.qml
