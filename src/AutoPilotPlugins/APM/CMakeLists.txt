@@ -124,18 +124,11 @@ qt_add_qml_module(AutoPilotPluginsAPMModule
         APMCalcVoltageDividerDialog.qml
         APMFollowComponent.qml
         APMFollowComponentSummary.qml
-        APMGimbalComponent.qml
-        APMGimbalInstance.qml
-        APMGimbalParams.qml
         APMHeliComponent.qml
         APMLightsComponent.qml
         APMLightsComponentSummary.qml
-        APMMotorComponent.qml
-        APMServoComponent.qml
         APMNotSupported.qml
-        APMPowerComponentSummary.qml
         APMRadioComponentSummary.qml
-        APMRemoteSupportComponent.qml
         APMSensorsComponent.qml
         APMSensorsComponentSummary.qml
         APMSensorIdDecoder.qml
@@ -144,7 +137,6 @@ qt_add_qml_module(AutoPilotPluginsAPMModule
         APMSubFrameComponentSummary.qml
         APMSubMotorComponent.qml
         APMAutoTuneChannelSelector.qml
-        APMAdvancedTuningCopterComponent.qml
     RESOURCES
         VehicleConfig/APMFailsafes.VehicleConfig.json
         VehicleConfig/APMLogging.VehicleConfig.json

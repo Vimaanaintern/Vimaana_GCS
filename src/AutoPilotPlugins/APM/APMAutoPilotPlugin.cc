@@ -52,6 +52,20 @@ static constexpr bool kVimaanaShowESCSetup          = false;
 static constexpr bool kVimaanaShowFlightSafetySetup = false;
 static constexpr bool kVimaanaShowFailsafesSetup    = false;
 
+// Vimaana GCS: Gimbal, Joystick, Logging, Motors, Power, Remote Support, Scripting, Servo Outputs,
+// Tuning and Tuning - Advanced pages removed from the app. These components are never created, so their
+// pages, summaries and controllers can't run (no parameter writes, no motor test, no script upload).
+static constexpr bool kVimaanaShowPowerSetup          = false;
+static constexpr bool kVimaanaShowMotorsSetup         = false;
+static constexpr bool kVimaanaShowServoOutputsSetup   = false;
+static constexpr bool kVimaanaShowTuningSetup         = false;
+static constexpr bool kVimaanaShowAdvancedTuningSetup = false;
+static constexpr bool kVimaanaShowGimbalSetup         = false;
+static constexpr bool kVimaanaShowLoggingSetup        = false;
+static constexpr bool kVimaanaShowRemoteSupportSetup  = false;
+static constexpr bool kVimaanaShowJoystickSetup       = false;
+static constexpr bool kVimaanaShowScriptingSetup      = false;
+
 QGC_LOGGING_CATEGORY(APMAutoPilotPluginLog, "AutoPilotPlugins.APM.apmautopilotplugin")
 
 APMAutoPilotPlugin::APMAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
@@ -103,9 +117,11 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_airspeedComponent)));
             }
 
-            _powerComponent = new APMPowerComponent(_vehicle, this);
-            _powerComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_powerComponent)));
+            if (kVimaanaShowPowerSetup) {
+                _powerComponent = new APMPowerComponent(_vehicle, this);
+                _powerComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_powerComponent)));
+            }
 
             // ESC page is blank without the motor PWM params (e.g. fixed-wing Plane)
             if (kVimaanaShowESCSetup &&
@@ -116,13 +132,13 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_escComponent)));
             }
 
-            if (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 3) >= 0)) {
+            if (kVimaanaShowMotorsSetup && (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 3) >= 0))) {
                 _motorComponent = new APMMotorComponent(_vehicle, this);
                 _motorComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_motorComponent)));
             }
 
-            if (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("SERVO1_MIN"))) {
+            if (kVimaanaShowServoOutputsSetup && _vehicle->parameterManager()->parameterExists(-1, QStringLiteral("SERVO1_MIN"))) {
                 _servoComponent = new APMServoComponent(_vehicle, this);
                 _servoComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_servoComponent)));
@@ -155,21 +171,23 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_heliComponent)));
             }
 
-            if (!_vehicle->sub()) {
+            if (kVimaanaShowTuningSetup && !_vehicle->sub()) {
                 _tuningComponent = new APMTuningComponent(_vehicle, this);
                 _tuningComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_tuningComponent)));
             }
 
-            if (_vehicle->multiRotor()) {
+            if (kVimaanaShowAdvancedTuningSetup && _vehicle->multiRotor()) {
                 _advancedTuningCopterComponent = new APMAdvancedTuningCopterComponent(_vehicle, this);
                 _advancedTuningCopterComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_advancedTuningCopterComponent)));
             }
 
-            _gimbalComponent = new APMGimbalComponent(_vehicle, this);
-            _gimbalComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_gimbalComponent)));
+            if (kVimaanaShowGimbalSetup) {
+                _gimbalComponent = new APMGimbalComponent(_vehicle, this);
+                _gimbalComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_gimbalComponent)));
+            }
 
             if (_vehicle->sub()) {
                 _lightsComponent = new APMLightsComponent(_vehicle, this);
@@ -190,21 +208,29 @@ const QVariantList &APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_esp8266Component)));
             }
 
-            _loggingComponent = new APMLoggingComponent(_vehicle, this);
-            _loggingComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_loggingComponent)));
+            if (kVimaanaShowLoggingSetup) {
+                _loggingComponent = new APMLoggingComponent(_vehicle, this);
+                _loggingComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_loggingComponent)));
+            }
 
-            _apmRemoteSupportComponent = new APMRemoteSupportComponent(_vehicle, this);
-            _apmRemoteSupportComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_apmRemoteSupportComponent)));
+            if (kVimaanaShowRemoteSupportSetup) {
+                _apmRemoteSupportComponent = new APMRemoteSupportComponent(_vehicle, this);
+                _apmRemoteSupportComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_apmRemoteSupportComponent)));
+            }
 
-            _joystickComponent = new JoystickComponent(_vehicle, this, this);
-            _joystickComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_joystickComponent)));
+            if (kVimaanaShowJoystickSetup) {
+                _joystickComponent = new JoystickComponent(_vehicle, this, this);
+                _joystickComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_joystickComponent)));
+            }
 
-            _scriptingComponent = new ScriptingComponent(_vehicle, this, this);
-            _scriptingComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_scriptingComponent)));
+            if (kVimaanaShowScriptingSetup) {
+                _scriptingComponent = new ScriptingComponent(_vehicle, this, this);
+                _scriptingComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_scriptingComponent)));
+            }
         } else {
             qCWarning(APMAutoPilotPluginLog) << "Call to vehicleComponents prior to parametersReady";
         }
