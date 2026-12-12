@@ -22,6 +22,9 @@
 
 QGC_LOGGING_CATEGORY(OnboardLogControllerLog, "AnalyzeView.OnboardLogController")
 
+// Vimaana GCS: Erase All removed from the app — never send a log erase command to the vehicle.
+static constexpr bool kVimaanaEraseAllDisabled = true;
+
 // MAVLink FTP defines "@MAV_LOG" as the virtual log directory.
 // Older firmware that doesn't implement the alias requires the physical path
 // instead — which is firmware-specific.
@@ -722,6 +725,10 @@ void OnboardLogController::_sortEntriesByTimestamp()
 
 void OnboardLogController::eraseAll()
 {
+    if (kVimaanaEraseAllDisabled) {
+        return;
+    }
+
     if (!_vehicle) {
         qCWarning(OnboardLogControllerLog) << "Vehicle Unavailable";
         return;

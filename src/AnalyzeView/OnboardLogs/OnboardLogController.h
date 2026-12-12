@@ -44,7 +44,7 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void download(const QString &path = QString());
-    Q_INVOKABLE void eraseAll();
+    void eraseAll();
     Q_INVOKABLE void eraseSelected();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void selectAll(bool select);

@@ -208,20 +208,6 @@ AnalyzePage {
                     }
 
                     QGCButton {
-                        objectName: "onboardLog_eraseAllButton"
-                        Layout.fillWidth: true
-                        enabled: !OnboardLogController.requestingList && !OnboardLogController.downloadingLogs && (OnboardLogController.model.count > 0)
-                        text: qsTr("Erase All")
-                        onClicked: QGroundControl.showMessageDialog(
-                            onboardLogPage,
-                            qsTr("Delete All Onboard Log Files"),
-                            qsTr("All onboard log files will be erased permanently. Is this really what you want?"),
-                            Dialog.Yes | Dialog.No,
-                            function() { OnboardLogController.eraseAll() }
-                        )
-                    }
-
-                    QGCButton {
                         objectName: "onboardLog_cancelButton"
                         Layout.fillWidth: true
                         text: qsTr("Cancel")
