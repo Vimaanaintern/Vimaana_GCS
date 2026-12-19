@@ -143,12 +143,18 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
             metaData.setRawDefaultValue(outdoorPalette);
             return;
         }
-#ifndef Q_OS_ANDROID
-        else if (metaData.name() == AppSettings::androidDontSaveToSDCardName) {
+        // Vimaana GCS: these settings are removed from the app. Hidden settings always load their
+        // default value (SettingsFact ignores any stored value), so:
+        //  - androidDontSaveToSDCard = false (save to SD card when available, else internal storage)
+        //  - clearSettingsNextBoot   = false (also ignored at startup in QGCApplication)
+        //  - preferredFirmwareClass / preferredVehicleClass = 0 (No preference)
+        else if ((metaData.name() == AppSettings::androidDontSaveToSDCardName) ||
+                 (metaData.name() == AppSettings::clearSettingsNextBootName) ||
+                 (metaData.name() == AppSettings::preferredFirmwareClassName) ||
+                 (metaData.name() == AppSettings::preferredVehicleClassName)) {
             userVisible = false;
             return;
         }
-#endif
         else if (metaData.name() == AppSettings::androidUsePosixSerialName) {
 #if defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
             // Only show when the device actually exposes accessible serial device nodes
@@ -171,7 +177,8 @@ QString QGCCorePlugin::showAdvancedUIMessage() const
 
 bool QGCCorePlugin::showInitialSetupVehiclePreferences() const
 {
-    return !FirmwarePluginManager::instance()->singleVehicleSupport();
+    // Vimaana GCS: Vehicle Preferences removed from the app (also from the first-run prompt).
+    return false;
 }
 
 bool QGCCorePlugin::showInitialSetupMeasurementUnits() const

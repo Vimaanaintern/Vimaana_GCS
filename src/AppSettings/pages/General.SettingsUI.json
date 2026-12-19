@@ -7,7 +7,7 @@
     "groups": [
         {
             "heading": "General",
-            "keywords": ["language", "locale", "color scheme", "dark mode", "theme", "palette", "follow me", "audio", "volume", "sound", "gstreamer", "debug level", "ui scale", "font size", "zoom", "save path", "storage", "reset", "clear settings", "factory reset"],
+            "keywords": ["language", "locale", "color scheme", "dark mode", "theme", "palette", "follow me", "audio", "volume", "sound", "gstreamer", "debug level", "ui scale", "font size", "zoom", "save path"],
             "controls": [
                 {
                     "setting": "appSettings.qLocaleLanguage",
@@ -33,10 +33,6 @@
                     }
                 },
                 {
-                    "setting": "appSettings.androidDontSaveToSDCard",
-                    "showWhen": "ScreenTools.isMobile"
-                },
-                {
                     "setting": "appSettings.uiScalePercent",
                     "control": "scaler"
                 },
@@ -44,23 +40,6 @@
                     "setting": "appSettings.savePath",
                     "control": "browse",
                     "showWhen": "!ScreenTools.isMobile"
-                },
-                {
-                    "setting": "appSettings.clearSettingsNextBoot"
-                }
-            ]
-        },
-        {
-            "heading": "Vehicle Preferences",
-            "keywords": ["firmware", "ardupilot", "px4", "vehicle", "multirotor", "fixed wing", "vtol", "rover", "sub"],
-            "controls": [
-                {
-                    "setting": "appSettings.preferredFirmwareClass",
-                    "control": "combobox"
-                },
-                {
-                    "setting": "appSettings.preferredVehicleClass",
-                    "control": "combobox"
                 }
             ]
         },

@@ -108,8 +108,11 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
         qCWarning(QGCApplicationLog) << "Settings location is not writable";
     }
 
-    // The setting will delete all settings on this boot
-    fClearSettingsOptions |= settings.value(AppSettings::clearSettingsNextBootKey, false).toBool();
+    // Vimaana GCS: "Clear all settings on next start" is removed from the app. Ignore any stored
+    // request (e.g. from an older build) and drop the key so settings are never wiped this way.
+    if (settings.contains(AppSettings::clearSettingsNextBootKey)) {
+        settings.remove(AppSettings::clearSettingsNextBootKey);
+    }
 
     if (_runningUnitTests || _simpleBootTest) {
         // Unit tests run with clean settings
