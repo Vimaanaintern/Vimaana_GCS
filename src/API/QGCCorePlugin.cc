@@ -1,5 +1,8 @@
 #include "QGCCorePlugin.h"
 #include "AppSettings.h"
+#include "FlyViewSettings.h"
+#include "MavlinkActionsSettings.h"
+#include "PlanViewSettings.h"
 #ifdef Q_OS_ANDROID
 #include "Viewer3DSettings.h"
 #ifndef QGC_NO_SERIAL_LINK
@@ -131,6 +134,43 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
         return;
     }
 #endif
+
+    // Vimaana GCS: Guided Commands, MAVLink Actions, Virtual Joystick and Plan View settings pages
+    // are removed from the app. Hidden settings always load their default value (any stored value
+    // is ignored), so these behave exactly as the factory defaults:
+    //  - Guided: min alt 2 m, max alt 121.92 m, go-to max 1000 m, loiter radius 80 m, go-to confirm ON
+    //  - MAVLink Actions: no action files; Virtual Joystick: OFF
+    //  - Plan View: VTOL transition 300 m, condition gate OFF, takeoff item required, multiple landing patterns allowed
+    // defaultMissionItemAltitude is intentionally NOT hidden: the Plan view mission editor still sets it.
+    {
+        static const QStringList kVimaanaHiddenFlyViewFacts = {
+            FlyViewSettings::guidedMinimumAltitudeName,
+            FlyViewSettings::guidedMaximumAltitudeName,
+            FlyViewSettings::maxGoToLocationDistanceName,
+            FlyViewSettings::forwardFlightGoToLocationLoiterRadName,
+            FlyViewSettings::goToLocationRequiresConfirmInGuidedName,
+        };
+        static const QStringList kVimaanaHiddenAppFacts = {
+            AppSettings::virtualJoystickName,
+            AppSettings::virtualJoystickAutoCenterThrottleName,
+            AppSettings::virtualJoystickLeftHandedModeName,
+        };
+        static const QStringList kVimaanaHiddenPlanViewFacts = {
+            PlanViewSettings::vtolTransitionDistanceName,
+            PlanViewSettings::useConditionGateName,
+            PlanViewSettings::takeoffItemNotRequiredName,
+            PlanViewSettings::allowMultipleLandingPatternsName,
+        };
+
+        const QString factName = metaData.name();
+        if (((settingsGroup == FlyViewSettings::settingsGroup) && kVimaanaHiddenFlyViewFacts.contains(factName)) ||
+            ((settingsGroup == AppSettings::settingsGroup) && kVimaanaHiddenAppFacts.contains(factName)) ||
+            ((settingsGroup == PlanViewSettings::settingsGroup) && kVimaanaHiddenPlanViewFacts.contains(factName)) ||
+            (settingsGroup == MavlinkActionsSettings::settingsGroup)) {
+            userVisible = false;
+            return;
+        }
+    }
 
     if (settingsGroup == AppSettings::settingsGroup) {
         if (metaData.name() == AppSettings::indoorPaletteName) {

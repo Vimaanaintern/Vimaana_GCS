@@ -17,6 +17,7 @@
         {
             "name": "Plan View",
             "qml": "PlanViewSettings.qml",
+            "visible": "false",
             "icon": "qrc:/qmlimages/Plan.svg",
             "pageDefinition": "PlanView.SettingsUI.json"
         },
