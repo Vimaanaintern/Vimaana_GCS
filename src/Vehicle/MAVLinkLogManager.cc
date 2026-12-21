@@ -18,6 +18,10 @@ QGC_LOGGING_CATEGORY(MAVLinkLogManagerLog, "Vehicle.MAVLinkLogManager")
 
 static constexpr const char *kSidecarExtension = ".uploaded";
 
+// Vimaana GCS: PX4 Log Transfer removed from the app. Never start MAVLink 2.0 logging on the
+// vehicle and never upload logs to an external server (auto-start/auto-upload are forced off).
+static constexpr bool kVimaanaPX4LogTransferDisabled = true;
+
 MAVLinkLogFiles::MAVLinkLogFiles(MAVLinkLogManager *manager, const QString &filePath, bool newFile)
     : QObject(manager)
 {
@@ -390,6 +394,9 @@ void MAVLinkLogManager::setVideoURL(const QString &url)
 
 void MAVLinkLogManager::setEnableAutoUpload(bool enable)
 {
+    if (kVimaanaPX4LogTransferDisabled) {
+        enable = false;
+    }
     if (enable != _enableAutoUpload) {
         _enableAutoUpload = enable;
         QSettings settings;
@@ -401,6 +408,9 @@ void MAVLinkLogManager::setEnableAutoUpload(bool enable)
 
 void MAVLinkLogManager::setEnableAutoStart(bool enable)
 {
+    if (kVimaanaPX4LogTransferDisabled) {
+        enable = false;
+    }
     if (enable != _enableAutoStart) {
         _enableAutoStart = enable;
         QSettings settings;
@@ -456,6 +466,10 @@ void MAVLinkLogManager::setPublicLog(bool pub)
 
 void MAVLinkLogManager::uploadLog()
 {
+    if (kVimaanaPX4LogTransferDisabled) {
+        return;
+    }
+
     if (_currentLogfile) {
         _currentLogfile->setUploading(false);
     }
@@ -579,6 +593,10 @@ void MAVLinkLogManager::cancelUpload()
 
 void MAVLinkLogManager::startLogging()
 {
+    if (kVimaanaPX4LogTransferDisabled) {
+        return;
+    }
+
     AppSettings *const appSettings = SettingsManager::instance()->appSettings();
     if (appSettings->disableAllPersistence()->rawValue().toBool()) {
         return;

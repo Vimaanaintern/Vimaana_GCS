@@ -128,7 +128,8 @@ public:
     virtual bool showMissionAbsoluteAltitude() const { return true; }
     virtual bool showOfflineMapExport() const { return true; }
     virtual bool showOfflineMapImport() const { return true; }
-    virtual bool showPX4LogTransferOptions() const { return true; }
+    // Vimaana GCS: PX4 Log Transfer removed from the app
+    virtual bool showPX4LogTransferOptions() const { return false; }
     virtual bool showSimpleMissionStart() const { return false; }
 
     /// Desktop builds save the main application size and position on close (and restore it on open)

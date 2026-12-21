@@ -1,9 +1,11 @@
 #include "QGCCorePlugin.h"
 #include "ADSBVehicleManagerSettings.h"
+#include "APMMavlinkStreamRateSettings.h"
 #include "AppSettings.h"
 #include "FlyViewSettings.h"
 #include "LogManagerSettings.h"
 #include "MavlinkActionsSettings.h"
+#include "MavlinkSettings.h"
 #include "PlanViewSettings.h"
 #ifdef Q_OS_ANDROID
 #include "Viewer3DSettings.h"
@@ -138,7 +140,7 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
 #endif
 
     // Vimaana GCS: Guided Commands, MAVLink Actions, Virtual Joystick, Plan View, ADSB Server,
-    // App Logging and App Log Viewer settings pages
+    // App Logging, App Log Viewer and Telemetry > Stream Rates settings pages
     // are removed from the app. Hidden settings always load their default value (any stored value
     // is ignored), so these behave exactly as the factory defaults:
     //  - Guided: min alt 2 m, max alt 121.92 m, go-to max 1000 m, loiter radius 80 m, go-to confirm ON
@@ -146,6 +148,8 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
     //  - Plan View: VTOL transition 300 m, condition gate OFF, takeoff item required, multiple landing patterns allowed
     //  - ADSB Server: SBS server connection OFF (ADSB from the vehicle over MAVLink still works)
     //  - App Logging: save-to-disk OFF; Log Viewer: elapsed timestamps, GStreamer debug level 0
+    //  - Stream Rates (ArduPilot): GCS requests streams ON; raw sensors/ext status/RC 2 Hz,
+    //    position 3 Hz, extra1/extra2 10 Hz, extra3 3 Hz
     // defaultMissionItemAltitude is intentionally NOT hidden: the Plan view mission editor still sets it.
     {
         static const QStringList kVimaanaHiddenFlyViewFacts = {
@@ -175,7 +179,10 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
             ((settingsGroup == PlanViewSettings::settingsGroup) && kVimaanaHiddenPlanViewFacts.contains(factName)) ||
             (settingsGroup == MavlinkActionsSettings::settingsGroup) ||
             (settingsGroup == ADSBVehicleManagerSettings::settingsGroup) ||
-            (settingsGroup == LogManagerSettings::settingsGroup)) {
+            (settingsGroup == LogManagerSettings::settingsGroup) ||
+            (settingsGroup == APMMavlinkStreamRateSettings::settingsGroup) ||
+            // MavlinkSettings shares the empty group name with AppSettings: hide by name only.
+            ((settingsGroup == MavlinkSettings::settingsGroup) && (factName == MavlinkSettings::apmStartMavlinkStreamsName))) {
             userVisible = false;
             return;
         }

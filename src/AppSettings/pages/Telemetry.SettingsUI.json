@@ -46,37 +46,6 @@
             ]
         },
         {
-            "heading": "Stream Rates (ArduPilot Only)",
-            "showWhen": "QGroundControl.apmFirmwareSupported",
-            "keywords": ["stream rate", "ardupilot", "apm", "raw sensors", "rc channels", "position rate"],
-            "controls": [
-                {
-                    "setting": "mavlinkSettings.apmStartMavlinkStreams"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateRawSensors"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateExtendedStatus"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateRCChannels"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRatePosition"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateExtra1"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateExtra2"
-                },
-                {
-                    "setting": "apmMavlinkStreamRateSettings.streamRateExtra3"
-                }
-            ]
-        },
-        {
             "component": "SigningKeyManager",
             "sectionName": "Signing Key",
             "keywords": [
