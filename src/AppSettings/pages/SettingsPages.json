@@ -27,6 +27,7 @@
         {
             "name": "ADSB Server",
             "qml": "ADSBServerSettings.qml",
+            "visible": "false",
             "icon": "qrc:/InstrumentValueIcons/airplane.svg",
             "pageDefinition": "ADSBVehicleManager.SettingsUI.json"
         },
@@ -39,12 +40,14 @@
         {
             "name": "App Logging",
             "qml": "LoggingSettings.qml",
+            "visible": "false",
             "icon": "qrc:/InstrumentValueIcons/conversation.svg",
             "pageDefinition": "Logging.SettingsUI.json"
         },
         {
             "name": "App Log Viewer",
             "qml": "AppLogging.qml",
+            "visible": "false",
             "icon": "qrc:/InstrumentValueIcons/conversation.svg"
         },
         {

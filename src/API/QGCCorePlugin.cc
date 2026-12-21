@@ -1,6 +1,8 @@
 #include "QGCCorePlugin.h"
+#include "ADSBVehicleManagerSettings.h"
 #include "AppSettings.h"
 #include "FlyViewSettings.h"
+#include "LogManagerSettings.h"
 #include "MavlinkActionsSettings.h"
 #include "PlanViewSettings.h"
 #ifdef Q_OS_ANDROID
@@ -135,12 +137,15 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
     }
 #endif
 
-    // Vimaana GCS: Guided Commands, MAVLink Actions, Virtual Joystick and Plan View settings pages
+    // Vimaana GCS: Guided Commands, MAVLink Actions, Virtual Joystick, Plan View, ADSB Server,
+    // App Logging and App Log Viewer settings pages
     // are removed from the app. Hidden settings always load their default value (any stored value
     // is ignored), so these behave exactly as the factory defaults:
     //  - Guided: min alt 2 m, max alt 121.92 m, go-to max 1000 m, loiter radius 80 m, go-to confirm ON
     //  - MAVLink Actions: no action files; Virtual Joystick: OFF
     //  - Plan View: VTOL transition 300 m, condition gate OFF, takeoff item required, multiple landing patterns allowed
+    //  - ADSB Server: SBS server connection OFF (ADSB from the vehicle over MAVLink still works)
+    //  - App Logging: save-to-disk OFF; Log Viewer: elapsed timestamps, GStreamer debug level 0
     // defaultMissionItemAltitude is intentionally NOT hidden: the Plan view mission editor still sets it.
     {
         static const QStringList kVimaanaHiddenFlyViewFacts = {
@@ -154,6 +159,8 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
             AppSettings::virtualJoystickName,
             AppSettings::virtualJoystickAutoCenterThrottleName,
             AppSettings::virtualJoystickLeftHandedModeName,
+            AppSettings::showAppLogTimestampAsElapsedTimeName,
+            AppSettings::gstDebugLevelName,
         };
         static const QStringList kVimaanaHiddenPlanViewFacts = {
             PlanViewSettings::vtolTransitionDistanceName,
@@ -166,7 +173,9 @@ void QGCCorePlugin::adjustSettingMetaData(const QString &settingsGroup, FactMeta
         if (((settingsGroup == FlyViewSettings::settingsGroup) && kVimaanaHiddenFlyViewFacts.contains(factName)) ||
             ((settingsGroup == AppSettings::settingsGroup) && kVimaanaHiddenAppFacts.contains(factName)) ||
             ((settingsGroup == PlanViewSettings::settingsGroup) && kVimaanaHiddenPlanViewFacts.contains(factName)) ||
-            (settingsGroup == MavlinkActionsSettings::settingsGroup)) {
+            (settingsGroup == MavlinkActionsSettings::settingsGroup) ||
+            (settingsGroup == ADSBVehicleManagerSettings::settingsGroup) ||
+            (settingsGroup == LogManagerSettings::settingsGroup)) {
             userVisible = false;
             return;
         }
