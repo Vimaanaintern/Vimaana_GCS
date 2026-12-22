@@ -78,8 +78,8 @@ public:
     Q_INVOKABLE void calibrateCompassNorth(float lat, float lon, int mask);
     void calibrateGyro();
     void calibrateMotorInterference();
-    void levelHorizon();
-    void calibratePressure();
+    Q_INVOKABLE void levelHorizon();
+    Q_INVOKABLE void calibratePressure();
     Q_INVOKABLE void cancelCalibration();
     Q_INVOKABLE void nextClicked();
     Q_INVOKABLE bool usingUDPLink() const;

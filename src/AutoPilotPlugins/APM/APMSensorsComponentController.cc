@@ -14,7 +14,7 @@
 QGC_LOGGING_CATEGORY(APMSensorsComponentControllerLog, "AutoPilotPlugins.APMSensorsComponentController")
 QGC_LOGGING_CATEGORY(APMSensorsComponentControllerVerboseLog, "AutoPilotPlugins.APMSensorsComponentController:verbose")
 
-// Vimaana GCS: Level Horizon, Gyro, Pressure and CompassMot calibrations removed from the app.
+// Vimaana GCS: Gyro and CompassMot calibrations removed from the app (Level Horizon and Pressure are kept).
 // These start calibrations that need the vehicle moved or powered (CompassMot spins the motors), so they must never be sent.
 static constexpr bool kVimaanaExtraCalibrationsDisabled = true;
 
@@ -365,10 +365,6 @@ void APMSensorsComponentController::calibrateMotorInterference()
 
 void APMSensorsComponentController::levelHorizon()
 {
-    if (kVimaanaExtraCalibrationsDisabled) {
-        return;
-    }
-
     _calTypeInProgress = QGCMAVLink::CalibrationLevel;
     _vehicle->vehicleLinkManager()->setCommunicationLostEnabled(false);
     _startLogCalibration();
@@ -378,10 +374,6 @@ void APMSensorsComponentController::levelHorizon()
 
 void APMSensorsComponentController::calibratePressure()
 {
-    if (kVimaanaExtraCalibrationsDisabled) {
-        return;
-    }
-
     _calTypeInProgress = QGCMAVLink::CalibrationAPMPressureAirspeed;
     _vehicle->vehicleLinkManager()->setCommunicationLostEnabled(false);
     _startLogCalibration();

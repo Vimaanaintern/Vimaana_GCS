@@ -647,6 +647,37 @@ SetupPage {
                             }
                         }
                     }
+
+                    QGCButton {
+                        width:  _buttonWidth
+                        text:   _levelHorizonText
+
+                        readonly property string _levelHorizonText: qsTr("Level Horizon")
+
+                        onClicked: {
+                            if (controller.accelSetupNeeded) {
+                                QGroundControl.showMessageDialog(sensorsPage, _levelHorizonText, qsTr("Accelerometer must be calibrated prior to Level Horizon."))
+                            } else {
+                                QGroundControl.showMessageDialog(sensorsPage, _levelHorizonText,
+                                                             qsTr("To level the horizon you need to place the vehicle in its level flight position and press Ok."),
+                                                             Dialog.Cancel | Dialog.Ok,
+                                                             function() { controller.levelHorizon() })
+                            }
+                        }
+                    }
+
+                    QGCButton {
+                        width:      _buttonWidth
+                        text:       _calibratePressureText
+                        onClicked:  QGroundControl.showMessageDialog(sensorsPage, _calibratePressureText,
+                                                                 qsTr("Pressure calibration will set the %1 to zero at the current pressure reading. %2").arg(_altText).arg(_helpTextFW),
+                                                                 Dialog.Cancel | Dialog.Ok,
+                                                                 function() { controller.calibratePressure() })
+
+                        readonly property string _altText:                  globals.activeVehicle.sub ? qsTr("depth") : qsTr("altitude")
+                        readonly property string _helpTextFW:               globals.activeVehicle.fixedWing ? qsTr("To calibrate the airspeed sensor shield it from the wind. Do not touch the sensor or obstruct any holes during the calibration.") : ""
+                        readonly property string _calibratePressureText:    globals.activeVehicle.fixedWing ? qsTr("Baro/Airspeed") : qsTr("Pressure")
+                    }
                 } // Column - Cal Buttons
 
                 Column {
