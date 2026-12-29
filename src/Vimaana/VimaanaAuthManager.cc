@@ -31,7 +31,7 @@ Q_LOGGING_CATEGORY(VimaanaAuthLog, "Vimaana.Auth")
 #define VIMAANA_AUTH_TEST_BUILD 0
 #endif
 #ifndef VIMAANA_SUPPORT_CONTACT
-#define VIMAANA_SUPPORT_CONTACT "support@vimaanatech.com"
+#define VIMAANA_SUPPORT_CONTACT "vimaanatechnologies@gmail.com"
 #endif
 
 namespace {

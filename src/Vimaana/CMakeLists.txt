@@ -5,7 +5,7 @@ set(VIMAANA_AUTH_SERVER_URL "https://gcs-auth.vimaanatech.com" CACHE STRING
 # TEST builds show a red "TEST BUILD" banner and let the tester type a server address on the login screen.
 # Turn this OFF for customer builds.
 option(VIMAANA_AUTH_TEST_BUILD "Vimaana login: allow a test server address on the login screen" ON)
-set(VIMAANA_SUPPORT_CONTACT "support@vimaanatech.com" CACHE STRING
+set(VIMAANA_SUPPORT_CONTACT "vimaanatechnologies@gmail.com" CACHE STRING
     "Contact shown when a user has forgotten username, email and password")
 
 target_sources(${CMAKE_PROJECT_NAME}

@@ -227,7 +227,6 @@ Rectangle {
                         id:                 loginDroneId
                         objectName:         "vimaana_loginDroneId"
                         Layout.fillWidth:   true
-                        placeholderText:    qsTr("e.g. VT-7K3F-9QX2")
                         inputMethodHints:   Qt.ImhUppercaseOnly | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Username") }
