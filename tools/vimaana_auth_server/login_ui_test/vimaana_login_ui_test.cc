@@ -10,6 +10,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QImage>
 #include <QtNetwork/QTcpServer>
@@ -290,6 +291,18 @@ int main(int argc, char* argv[])
         QTest::qWaitFor([&] { return root->property("errorText").toString().contains(QStringLiteral("wrong")); }, 8000),
         "wrong password shows an error");
     shot("10_wrong_password");
+    {
+        QObject* label = obj("errorLabel");
+        CHECK(label && label->property("visible").toBool() &&
+                  label->property("color").value<QColor>() == QColor(QStringLiteral("#D32F2F")),
+              "error message is shown in red");
+        QObject* field = obj("loginUsername");
+        QObject* bg = field ? field->property("background").value<QObject*>() : nullptr;
+        QObject* border = bg ? bg->property("border").value<QObject*>() : nullptr;
+        CHECK(border && border->property("color").value<QColor>() == QColor(Qt::black) &&
+                  border->property("width").toReal() >= 1,
+              "text boxes have a black outline");
+    }
     click("forgotButton");
     (void) waitPage("forgotChoice");
     click("supportButton");
@@ -297,13 +310,60 @@ int main(int argc, char* argv[])
     fits("support page");
     shot("11_support");
 
-    // ---- 9. smaller landscape phone and portrait fallback (desktop / tall windows)
+    // ---- 9. Back buttons on the OTP page and on every "set" page
+    click("supportButton");
+    root->setProperty("page", QStringLiteral("login"));
+    click("forgotButton");
+    (void) waitPage("forgotChoice");
+    click("forgotUsernameButton");
+    (void) waitPage("forgotStart");
+    setText("forgotDroneId", QStringLiteral("VT-7K3F-9QX2"));
+    setText("forgotEmail", QStringLiteral("buyer@example.com"));
+    before = otpCount();
+    click("sendRecoveryOtpButton");
+    CHECK(waitPage("otp"), "forgot username: OTP sent");
+    click("otpBackButton");
+    CHECK(waitPage("forgotStart") &&
+              obj("forgotEmail")->property("text").toString() == QLatin1String("buyer@example.com"),
+          "OTP page Back returns to drone ID + email page (fields kept)");
+    std::printf("      (waiting 61 s for the resend limit)\n");
+    QTest::qWait(61000);
+    before = otpCount();
+    click("sendRecoveryOtpButton");
+    CHECK(waitPage("otp"), "new OTP after going back");
+    setText("otpField", lastOtp(before));
+    click("verifyButton");
+    CHECK(waitPage("setUsername"), "OTP opens new username page");
+    CHECK(obj("setUsernameBackButton")->property("visible").toBool() &&
+              obj("setUsernameBackButton")->property("text").toString() == QLatin1String("Back"),
+          "new username page has a Back button");
+    shot("12_set_username_back");
+    click("setUsernameBackButton");
+    CHECK(waitPage("forgotStart") && auth.writeDeadlineMs() == 0,
+          "Back from new username page closes the write window");
+    root->setProperty("otpPurpose", QStringLiteral("password"));
+    root->setProperty("page", QStringLiteral("setPassword"));
+    click("setPasswordBackButton");
+    CHECK(waitPage("forgotStart"), "Back from new password page returns to drone ID + email page");
+    root->setProperty("page", QStringLiteral("setCredentials"));
+    click("setCredentialsBackButton");
+    CHECK(waitPage("registerStart"), "Back from username/password page returns to register page");
+    root->setProperty("otpPurpose", QStringLiteral("register"));
+    root->setProperty("page", QStringLiteral("otp"));
+    click("otpBackButton");
+    CHECK(waitPage("registerStart"), "OTP page Back (register) returns to register page");
+    root->setProperty("otpPurpose", QStringLiteral("login"));
+    root->setProperty("page", QStringLiteral("otp"));
+    click("otpBackButton");
+    CHECK(waitPage("login"), "OTP page Back (new phone login) returns to login");
+
+    // ---- 10. smaller landscape phone and portrait fallback (desktop / tall windows)
     root->setProperty("page", QStringLiteral("setCredentials"));
     view.resize(800, 400);
-    shot("12_small_phone_landscape");
+    shot("13_small_phone_landscape");
     root->setProperty("page", QStringLiteral("login"));
     view.resize(560, 1000);
-    shot("13_portrait_fallback");
+    shot("14_portrait_fallback");
 
     server.kill();
     server.waitForFinished();

@@ -30,6 +30,9 @@ Rectangle {
     readonly property bool  _writePage:     page === "setCredentials" || page === "setUsername" || page === "setPassword"
     readonly property bool  _timeUp:        _writePage && writeSecondsLeft <= 0
 
+    readonly property color _errorColor:    "#D32F2F"   // red
+    readonly property color _infoColor:     "#2E7D32"   // green
+
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
     // Blue buttons for the login screens: solid blue for the main action, light blue for the others.
@@ -37,6 +40,16 @@ Rectangle {
         showBorder:         false
         backgroundColor:    !enabled ? "#B0BEC5" : (primary ? "#1565C0" : "#E3F2FD")
         textColor:          !enabled ? "white" : ((primary || pressed) ? "white" : "#1565C0")
+    }
+
+    // Text boxes with a black outline.
+    component LoginTextField: QGCTextField {
+        Component.onCompleted: {
+            if (background && background.border !== undefined) {
+                background.border.width = Math.max(1, Math.round(ScreenTools.defaultFontPixelHeight / 14))
+                background.border.color = "black"
+            }
+        }
     }
 
     // Swallow all input so nothing behind the login screen can be used.
@@ -62,6 +75,13 @@ Rectangle {
     function validEmail(e)    { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) }
 
     function startResendCooldown() { resendSeconds = 60 }
+
+    // Page that comes before the OTP / "set" pages for each purpose (used by the Back buttons).
+    function previousPageFor(purpose) {
+        if (purpose === "register") { return "registerStart" }
+        if (purpose === "username" || purpose === "password") { return "forgotStart" }
+        return "login"
+    }
 
     Component.onCompleted: {
         loginDroneId.text  = auth.droneId
@@ -178,31 +198,13 @@ Rectangle {
                     Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * (root._landscape ? 7 : 5)
                 }
 
-                QGCLabel {
-                    Layout.fillWidth:   true
-                    visible:            root.errorText !== ""
-                    text:               root.errorText
-                    color:              qgcPal.colorRed
-                    wrapMode:           Text.WordWrap
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
-                QGCLabel {
-                    Layout.fillWidth:   true
-                    visible:            root.infoText !== "" && root.errorText === ""
-                    text:               root.infoText
-                    color:              qgcPal.colorGreen
-                    wrapMode:           Text.WordWrap
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
                 // Countdown shown on every "set" page: the server closes the write window after 5 minutes.
                 QGCLabel {
                     Layout.alignment:   Qt.AlignHCenter
                     visible:            root._writePage
                     font.pointSize:     ScreenTools.largeFontPointSize
                     font.bold:          true
-                    color:              root.writeSecondsLeft <= 60 ? qgcPal.colorRed : qgcPal.text
+                    color:              root.writeSecondsLeft <= 60 ? root._errorColor : qgcPal.text
                     text:               root._timeUp ? qsTr("Time is up") : qsTr("Time left: %1").arg(root.mmss(root.writeSecondsLeft))
                 }
 
@@ -216,6 +218,26 @@ Rectangle {
                 Layout.alignment:       Qt.AlignTop
                 spacing:                root._spacing
 
+                // Error (red) and info (green) messages, right above the text boxes.
+                QGCLabel {
+                    objectName:         "vimaana_errorLabel"
+                    Layout.fillWidth:   true
+                    visible:            root.errorText !== ""
+                    text:               root.errorText
+                    color:              root._errorColor
+                    font.bold:          true
+                    wrapMode:           Text.WordWrap
+                }
+
+                QGCLabel {
+                    objectName:         "vimaana_infoLabel"
+                    Layout.fillWidth:   true
+                    visible:            root.infoText !== "" && root.errorText === ""
+                    text:               root.infoText
+                    color:              root._infoColor
+                    wrapMode:           Text.WordWrap
+                }
+
                 // ---------------------------------------------------------------- login
                 ColumnLayout {
                     Layout.fillWidth:   true
@@ -223,21 +245,21 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("Drone ID") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 loginDroneId
                         objectName:         "vimaana_loginDroneId"
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhUppercaseOnly | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Username") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 loginUsername
                         objectName:         "vimaana_loginUsername"
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Password") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 loginPassword
                         objectName:         "vimaana_loginPassword"
                         Layout.fillWidth:   true
@@ -295,7 +317,7 @@ Rectangle {
                         QGCLabel { text: qsTr("Test server address"); Layout.topMargin: ScreenTools.defaultFontPixelHeight }
                         RowLayout {
                             Layout.fillWidth: true
-                            QGCTextField {
+                            LoginTextField {
                                 id:                 serverField
                                 objectName:         "vimaana_serverField"
                                 Layout.fillWidth:   true
@@ -329,14 +351,14 @@ Rectangle {
                         text:               qsTr("Enter the email given at purchase and your drone ID. We will send an OTP to that email.")
                     }
                     QGCLabel { text: qsTr("Email") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 regEmail
                         objectName:         "vimaana_regEmail"
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
                     }
                     QGCLabel { text: qsTr("Drone ID") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 regDroneId
                         objectName:         "vimaana_regDroneId"
                         Layout.fillWidth:   true
@@ -372,7 +394,7 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("Enter the 6-digit OTP") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 otpField
                         objectName:         "vimaana_otpField"
                         Layout.fillWidth:   true
@@ -406,9 +428,14 @@ Rectangle {
                     }
                     LoginButton {
                         Layout.fillWidth:   true
-                        text:               qsTr("Cancel")
+                        objectName:         "vimaana_otpBackButton"
+                        text:               qsTr("Back")
                         enabled:            !root._busy
-                        onClicked:          { root.auth.cancelPending(); root.infoText = ""; root.showPage("login") }
+                        onClicked: {
+                            root.auth.cancelPending()
+                            root.infoText = ""
+                            root.showPage(root.previousPageFor(root.otpPurpose))
+                        }
                     }
                 }
 
@@ -419,14 +446,14 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("Username (4-32 letters, numbers, . _ -)") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 newUsername
                         objectName:         "vimaana_newUsername"
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Password (at least 8, letters and numbers)") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 newPassword
                         objectName:         "vimaana_newPassword"
                         Layout.fillWidth:   true
@@ -434,7 +461,7 @@ Rectangle {
                         inputMethodHints:   Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Confirm password") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 newPasswordConfirm
                         objectName:         "vimaana_newPasswordConfirm"
                         Layout.fillWidth:   true
@@ -462,8 +489,9 @@ Rectangle {
                     }
                     LoginButton {
                         Layout.fillWidth:   true
-                        visible:            root._timeUp
-                        text:               qsTr("Request a new OTP")
+                        objectName:         "vimaana_setCredentialsBackButton"
+                        text:               root._timeUp ? qsTr("Request a new OTP") : qsTr("Back")
+                        enabled:            !root._busy
                         onClicked:          { root.auth.cancelPending(); root.showPage("registerStart") }
                     }
                 }
@@ -506,14 +534,14 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("Drone ID") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 forgotDroneId
                         objectName:         "vimaana_forgotDroneId"
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhUppercaseOnly | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Registered email") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 forgotEmail
                         objectName:         "vimaana_forgotEmail"
                         Layout.fillWidth:   true
@@ -549,7 +577,7 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("New username (4-32 letters, numbers, . _ -)") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 resetUsername
                         objectName:         "vimaana_resetUsername"
                         Layout.fillWidth:   true
@@ -572,8 +600,9 @@ Rectangle {
                     }
                     LoginButton {
                         Layout.fillWidth:   true
-                        visible:            root._timeUp
-                        text:               qsTr("Request a new OTP")
+                        objectName:         "vimaana_setUsernameBackButton"
+                        text:               root._timeUp ? qsTr("Request a new OTP") : qsTr("Back")
+                        enabled:            !root._busy
                         onClicked:          { root.auth.cancelPending(); root.showPage("forgotStart") }
                     }
                 }
@@ -585,7 +614,7 @@ Rectangle {
                     spacing:            parent.spacing
 
                     QGCLabel { text: qsTr("New password (at least 8, letters and numbers)") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 resetPassword
                         objectName:         "vimaana_resetPassword"
                         Layout.fillWidth:   true
@@ -593,7 +622,7 @@ Rectangle {
                         inputMethodHints:   Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     }
                     QGCLabel { text: qsTr("Confirm new password") }
-                    QGCTextField {
+                    LoginTextField {
                         id:                 resetPasswordConfirm
                         objectName:         "vimaana_resetPasswordConfirm"
                         Layout.fillWidth:   true
@@ -619,8 +648,9 @@ Rectangle {
                     }
                     LoginButton {
                         Layout.fillWidth:   true
-                        visible:            root._timeUp
-                        text:               qsTr("Request a new OTP")
+                        objectName:         "vimaana_setPasswordBackButton"
+                        text:               root._timeUp ? qsTr("Request a new OTP") : qsTr("Back")
+                        enabled:            !root._busy
                         onClicked:          { root.auth.cancelPending(); root.showPage("forgotStart") }
                     }
                 }

@@ -215,10 +215,19 @@ class OtpTests(Base):
             "otp_locked",
         )
 
-    def test_otp_expires_after_10_minutes(self):
+    def test_otp_still_valid_just_before_5_minutes(self):
         self.ok("/register/start", {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE})
         code = self.last_otp()
-        self.clock.advance(10 * 60 + 1)
+        self.clock.advance(5 * 60 - 1)
+        self.ok(
+            "/otp/verify",
+            {"drone_id": DRONE, "purpose": "register", "otp": code, "device_id": PHONE},
+        )
+
+    def test_otp_expires_after_5_minutes(self):
+        self.ok("/register/start", {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE})
+        code = self.last_otp()
+        self.clock.advance(5 * 60 + 1)
         self.err(
             "/otp/verify",
             {"drone_id": DRONE, "purpose": "register", "otp": code, "device_id": PHONE},

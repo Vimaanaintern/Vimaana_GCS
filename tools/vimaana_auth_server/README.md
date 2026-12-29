@@ -14,7 +14,7 @@ Do not use it for customers: signing keys are stored unencrypted in the SQLite f
 | Register | drone ID + matching email -> OTP -> username + password -> key + 30-day session |
 | Already registered drone | cannot register again |
 | Write flag | closed by default; opens only after a correct OTP; 5 minutes; only the phone that verified the OTP (one-time pass); closes right after a successful write |
-| OTP | 6 digits, valid 10 min, 5 wrong tries max, resend once per minute, separate per purpose |
+| OTP | 6 digits, valid 5 min, 5 wrong tries max, resend once per minute, separate per purpose |
 | Login | drone ID + username + password -> 30-day session. Phone without the key -> email OTP first |
 | After forgot username/password | next login on the same phone (within 15 min) gets the key without a second OTP |
 | Password reset | logs out all other phones |
@@ -62,7 +62,7 @@ python3 vimaana_auth_server.py unblock --drone-id VT-TEST-0001
 ## Tests
 
 ```bash
-python3 test_vimaana_auth_server.py -v        # every server rule (fake clock for 5 min / 10 min / 30 days)
+python3 test_vimaana_auth_server.py -v        # every server rule (fake clock for 5 min / 30 days)
 ```
 
 `app_logic_test/` builds the app's real `src/Vimaana/VimaanaAuthManager` and drives it against this server

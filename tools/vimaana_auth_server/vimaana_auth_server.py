@@ -45,7 +45,7 @@ if TYPE_CHECKING:
 
 API_PREFIX = "/api/v1"
 
-OTP_TTL_S = 10 * 60  # an OTP is valid for 10 minutes
+OTP_TTL_S = 5 * 60  # an OTP is valid for 5 minutes (same as the write window)
 OTP_MAX_ATTEMPTS = 5  # wrong tries before a new OTP is needed
 OTP_RESEND_COOLDOWN_S = 60  # "Resend OTP" at most once a minute
 WRITE_WINDOW_S = 5 * 60  # write flag stays open 5 minutes after OTP verification
