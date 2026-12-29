@@ -130,7 +130,7 @@ int main(int argc, char* argv[])
     view.engine()->addUrlInterceptor(&interceptor);
     view.engine()->addImportPath(QStringLiteral(VIMAANA_MOCKS_DIR));
     view.setResizeMode(QQuickView::SizeRootObjectToView);
-    view.resize(560, 1060);
+    view.resize(960, 540);  // landscape, like a 7" 1920x1080 smart RC at 2x density
     view.setSource(QUrl::fromLocalFile(QStringLiteral(VIMAANA_REPO_DIR "/src/MainWindow/VimaanaLoginScreen.qml")));
     if (view.status() != QQuickView::Ready) {
         for (const auto& e : view.errors()) {
@@ -163,6 +163,17 @@ int main(int argc, char* argv[])
     };
     auto page = [&] { return root->property("page").toString(); };
     auto waitPage = [&](const char* p) { return QTest::qWaitFor([&] { return page() == QLatin1String(p); }, 8000); };
+    auto fits = [&](const char* what) {
+        QTest::qWait(150);
+        QObject* f = obj("flick");
+        const double content = f->property("contentHeight").toDouble();
+        const double visible = f->property("height").toDouble();
+        CHECK(content <= visible + 1,
+              qPrintable(QStringLiteral("%1 fits the landscape screen without scrolling (%2 / %3 px)")
+                             .arg(QLatin1String(what))
+                             .arg(content)
+                             .arg(visible)));
+    };
     auto shot = [&](const char* name) {
         QTest::qWait(150);
         view.grabWindow().save(outDir + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png"));
@@ -172,6 +183,7 @@ int main(int argc, char* argv[])
     QTest::qWait(300);
     CHECK(page() == QLatin1String("login"), "first start shows the login page");
     CHECK(!gateOpen, "drone links are blocked before login");
+    fits("login page");
     shot("01_login");
 
     // ---- 2. register: email + drone ID
@@ -183,10 +195,12 @@ int main(int argc, char* argv[])
     CHECK(root->property("errorText").toString().contains(QStringLiteral("valid email")),
           "invalid email is caught on the phone");
     setText("regEmail", QStringLiteral("buyer@example.com"));
+    fits("register page");
     shot("02_register");
     int before = otpCount();
     click("sendRegOtpButton");
     CHECK(waitPage("otp"), "valid email + drone ID sends an OTP");
+    fits("OTP page");
     shot("03_otp");
 
     // ---- 3. OTP -> set username/password (5:00 timer)
@@ -202,6 +216,7 @@ int main(int argc, char* argv[])
     click("createAccountButton");
     CHECK(root->property("errorText").toString().contains(QStringLiteral("do not match")),
           "password mismatch is caught");
+    fits("username/password page");
     shot("04_set_credentials_mismatch");
     setText("newPasswordConfirm", QStringLiteral("Secret123"));
     click("createAccountButton");
@@ -220,6 +235,7 @@ int main(int argc, char* argv[])
     // ---- 5. forgot password
     click("forgotButton");
     CHECK(waitPage("forgotChoice"), "Forgot opens the choice page");
+    fits("forgot choice page");
     shot("06_forgot_choice");
     click("forgotPasswordButton");
     CHECK(waitPage("forgotStart"), "Forgot password asks for drone ID + email");
@@ -233,6 +249,7 @@ int main(int argc, char* argv[])
     CHECK(waitPage("setPassword"), "OTP opens new password page with timer");
     setText("resetPassword", QStringLiteral("NewPass456"));
     setText("resetPasswordConfirm", QStringLiteral("NewPass456"));
+    fits("new password page");
     shot("07_set_new_password");
     click("savePasswordButton");
     CHECK(QTest::qWaitFor(
@@ -277,12 +294,16 @@ int main(int argc, char* argv[])
     (void) waitPage("forgotChoice");
     click("supportButton");
     CHECK(waitPage("support"), "forgot-everything shows contact page");
+    fits("support page");
     shot("11_support");
 
-    // ---- 9. landscape phone size: page still usable (scrolls)
+    // ---- 9. smaller landscape phone and portrait fallback (desktop / tall windows)
+    root->setProperty("page", QStringLiteral("setCredentials"));
+    view.resize(800, 400);
+    shot("12_small_phone_landscape");
     root->setProperty("page", QStringLiteral("login"));
-    view.resize(1100, 500);
-    shot("12_login_landscape");
+    view.resize(560, 1000);
+    shot("13_portrait_fallback");
 
     server.kill();
     server.waitForFinished();
