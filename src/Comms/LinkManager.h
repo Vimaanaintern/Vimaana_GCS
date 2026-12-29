@@ -81,6 +81,12 @@ public:
 
     bool connectionsSuspended() const { return _connectionsSuspended; }
 
+    /// Vimaana GCS: drone links may only be created after the user has logged in (VimaanaAuthManager).
+    /// Separate from setConnectionsSuspended() so other screens can't lift it.
+    void setVimaanaLoginGateOpen(bool open) { _vimaanaLoginGateOpen = open; }
+
+    bool vimaanaLoginGateOpen() const { return _vimaanaLoginGateOpen; }
+
     /// Creates, connects (and adds) a link  based on the given configuration instance.
     bool createConnectedLink(SharedLinkConfigurationPtr &config);
 
@@ -143,6 +149,7 @@ private:
     bool _configUpdateSuspended = false;            ///< true: stop updating configuration list
     bool _configurationsLoaded = false;             ///< true: Link configurations have been loaded
     bool _connectionsSuspended = false;             ///< true: all new connections should not be allowed
+    bool _vimaanaLoginGateOpen = false;             ///< Vimaana GCS: false until the user is logged in
     bool _mavlinkSupportForwardingEnabled = false;
     uint32_t _mavlinkChannelsUsedBitMask = 1;
     QString _connectionsSuspendedReason;            ///< User visible reason for suspension

@@ -14,6 +14,7 @@ class GPSRTKFactGroup;
 class GPSManager;
 class LinkManager;
 class MAVLinkSigningKeys;
+class VimaanaAuthManager;
 class MissionCommandTree;
 class MultiVehicleManager;
 class QGCCorePlugin;
@@ -31,6 +32,7 @@ Q_MOC_INCLUDE("GPSRTKFactGroup.h")
 Q_MOC_INCLUDE("GPSManager.h")
 Q_MOC_INCLUDE("LinkManager.h")
 Q_MOC_INCLUDE("MAVLinkSigningKeys.h")
+Q_MOC_INCLUDE("VimaanaAuthManager.h")
 Q_MOC_INCLUDE("MissionCommandTree.h")
 Q_MOC_INCLUDE("MultiVehicleManager.h")
 Q_MOC_INCLUDE("QGCCorePlugin.h")
@@ -75,6 +77,7 @@ public:
     Q_PROPERTY(QGCCorePlugin*       corePlugin              READ    corePlugin              CONSTANT)
     Q_PROPERTY(MissionCommandTree*  missionCommandTree      READ    missionCommandTree      CONSTANT)
     Q_PROPERTY(MAVLinkSigningKeys*   mavlinkSigningKeys      READ    mavlinkSigningKeys      CONSTANT)
+    Q_PROPERTY(VimaanaAuthManager* vimaanaAuth READ vimaanaAuth CONSTANT)
     Q_PROPERTY(GPSRTKFactGroup* gpsRtk READ gpsRtkFactGroup CONSTANT)
     Q_PROPERTY(GPSManager* gpsManager READ gpsManager CONSTANT)
     Q_PROPERTY(QGCPalette*          globalPalette           MEMBER  _globalPalette          CONSTANT)   ///< This palette will always return enabled colors
@@ -164,6 +167,8 @@ public:
 
     MAVLinkSigningKeys* mavlinkSigningKeys() { return _mavlinkSigningKeys; }
 
+    VimaanaAuthManager* vimaanaAuth() { return _vimaanaAuth; }
+
     VideoManager* videoManager() { return _videoManager; }
 
     QGCCorePlugin* corePlugin() { return _corePlugin; }
@@ -238,6 +243,7 @@ private:
     QGCPositionManager*     _qgcPositionManager     = nullptr;
     MissionCommandTree*     _missionCommandTree     = nullptr;
     MAVLinkSigningKeys*     _mavlinkSigningKeys     = nullptr;
+    VimaanaAuthManager* _vimaanaAuth = nullptr;
     VideoManager*           _videoManager           = nullptr;
     LinkManager*            _linkManager            = nullptr;
     MultiVehicleManager*    _multiVehicleManager    = nullptr;

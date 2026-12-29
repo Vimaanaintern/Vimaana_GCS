@@ -131,6 +131,7 @@ qt_add_qml_module(
               MavlinkActionSettings.qml
               MavlinkLinkStatus.qml
               SigningKeyManager.qml
+              VimaanaAccountPanel.qml
               MockLink.qml
               MockLinkSettings.qml
               NmeaGpsSettings.qml

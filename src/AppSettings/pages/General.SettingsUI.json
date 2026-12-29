@@ -6,6 +6,11 @@
     },
     "groups": [
         {
+            "component": "VimaanaAccountPanel",
+            "sectionName": "Vimaana Account",
+            "keywords": ["account", "logout", "log out", "login", "username", "drone id", "session"]
+        },
+        {
             "heading": "General",
             "keywords": ["language", "locale", "color scheme", "dark mode", "theme", "palette", "follow me", "audio", "volume", "sound", "gstreamer", "debug level", "ui scale", "font size", "zoom", "save path"],
             "controls": [

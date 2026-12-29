@@ -1,13 +1,15 @@
 #pragma once
 
+#include <optional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
 #include <QtCore/QHash>
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QObject>
+#include <QtCore/QSet>
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
-#include <optional>
 
 #include "MAVLinkSigning.h"
 
@@ -74,6 +76,16 @@ public:
     /// Cryptographically random 64-char hex string (32 bytes).
     Q_INVOKABLE static QString generateRandomHexKey();
 
+    /// Vimaana GCS: add (or replace) a key that lives in memory only — never written to QSettings.
+    /// Used for the drone key delivered by the Vimaana account server; it is kept encrypted by
+    /// VimaanaAuthManager and loaded here only while the login session is valid.
+    bool setVolatileRawKey(const QString& name, const QString& hexKey);
+
+    /// Vimaana GCS: remove a memory-only key (logout / session revoked). No-op for unknown names.
+    void removeVolatileKey(const QString& name);
+
+    bool isVolatileKey(const QString& name) const { return _volatileNames.contains(name); }
+
     /// Vimaana GCS: not exposed to QML — keys can't be deleted from the app UI.
     void removeKey(const QString& name);
 
@@ -127,6 +139,7 @@ private:
 
     QmlObjectListModel* _keys = nullptr;
     QHash<QString, MAVLinkSigningKey*> _keyIndex;  // O(1) name lookups alongside QML model
+    QSet<QString> _volatileNames;                  // Vimaana GCS: memory-only keys, skipped by _save()
     int _keyUsageRevision = 0;
     QTimer* _timestampFlushTimer = nullptr;
 

@@ -194,6 +194,62 @@ bool MAVLinkSigningKeys::addRawKey(const QString& name, const QString& hexKey)
     return true;
 }
 
+bool MAVLinkSigningKeys::setVolatileRawKey(const QString& name, const QString& hexKey)
+{
+    QByteArray keyBytes = QByteArray::fromHex(hexKey.toLatin1());
+    const auto key = MAVLinkSigning::makeSigningKey(keyBytes);
+    QGC::secureZero(keyBytes);
+    if (!key) {
+        qCWarning(MAVLinkSigningKeysLog) << "Volatile key must be exactly 32 bytes (64 hex chars)";
+        return false;
+    }
+
+    if (_keyIndex.contains(name)) {
+        if (!_volatileNames.contains(name)) {
+            qCWarning(MAVLinkSigningKeysLog) << "A saved key already uses the name" << name;
+            return false;
+        }
+        removeVolatileKey(name);
+    }
+    if (!_validateNewKey(name)) {
+        return false;
+    }
+
+    _volatileNames.insert(name);
+    auto* inserted = _insertKey(name, *key);
+
+    // The key itself is never saved, but its last signing timestamp is (not secret). Restore it so signing
+    // timestamps keep moving forward across restarts even if the phone clock is behind (replay protection).
+    QSettings settings;
+    settings.beginGroup(kSettingsGroup);
+    const uint64_t ts = settings.value(QString("%1/%2").arg(kTimestampSubgroup, name)).toULongLong();
+    settings.endGroup();
+    if (ts > 0) {
+        inserted->setLastTimestamp(ts);
+    }
+
+    emit keysChanged();
+    return true;
+}
+
+void MAVLinkSigningKeys::removeVolatileKey(const QString& name)
+{
+    if (!_volatileNames.contains(name)) {
+        return;
+    }
+    _volatileNames.remove(name);
+    const auto it = _keyIndex.constFind(name);
+    if (it == _keyIndex.constEnd()) {
+        return;
+    }
+    MAVLinkSigningKey* const entry = it.value();
+    _keyIndex.erase(it);
+    if (auto* removed = _keys->removeOne(entry)) {
+        removed->deleteLater();
+    }
+    emit keysChanged();
+}
+
 QString MAVLinkSigningKeys::generateRandomHexKey()
 {
     // Generate into aligned buffer then copy — QByteArray::data() may not be 4-byte aligned
@@ -218,6 +274,7 @@ void MAVLinkSigningKeys::removeKey(const QString& name)
     }
     MAVLinkSigningKey* const entry = it.value();
     _keyIndex.erase(it);
+    _volatileNames.remove(name);
     if (auto* removed = _keys->removeOne(entry)) {
         removed->deleteLater();
     }
@@ -232,6 +289,7 @@ void MAVLinkSigningKeys::removeAllKeys()
     }
 
     _keyIndex.clear();
+    _volatileNames.clear();
     _keys->clearAndDeleteContents();
     _save();
     emit keysChanged();
@@ -247,6 +305,9 @@ void MAVLinkSigningKeys::_save()
     QStringList manifestNames;
     for (int i = 0; i < _keys->count(); ++i) {
         const auto* key = _keys->value<MAVLinkSigningKey*>(i);
+        if (_volatileNames.contains(key->name())) {
+            continue;  // Vimaana GCS: memory-only key (account server) — never persisted
+        }
         const auto& bytes = key->keyBytes();
         QByteArray serialized(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size()));
         settings.setValue(QString("%1/%2").arg(kKeySubgroup, key->name()), serialized);
@@ -392,6 +453,7 @@ void MAVLinkSigningKeys::_load()
 {
     _keys->clearAndDeleteContents();
     _keyIndex.clear();
+    _volatileNames.clear();
 
     QSettings settings;
     settings.beginGroup(kSettingsGroup);

@@ -19,6 +19,7 @@ qt_add_qml_module(QGroundControlModule
     QML_FILES
         MainWindow/MainWindow.qml
         MainWindow/MainWindowSavedState.qml
+        MainWindow/VimaanaLoginScreen.qml
     IMPORTS
         QGC
     NO_PLUGIN
@@ -62,6 +63,7 @@ add_subdirectory(FirstRunPromptDialogs)
 add_subdirectory(Toolbar)
 add_subdirectory(Vehicle)
 add_subdirectory(VideoManager)
+add_subdirectory(Vimaana)
 add_subdirectory(Viewer3D)
 
 # Platform-specific

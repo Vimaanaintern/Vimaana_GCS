@@ -30,7 +30,31 @@ ApplicationWindow {
 
     Component.onCompleted: {
         // Start the sequence of first run prompt(s)
-        firstRunPromptManager.nextPrompt()
+        // Vimaana GCS: only after login, so the prompts don't appear on top of the login screen.
+        if (QGroundControl.vimaanaAuth.loggedIn) {
+            _startFirstRunPrompts()
+        }
+    }
+
+    property bool _firstRunPromptsStarted: false
+
+    function _startFirstRunPrompts() {
+        if (!_firstRunPromptsStarted) {
+            _firstRunPromptsStarted = true
+            firstRunPromptManager.nextPrompt()
+        }
+    }
+
+    Connections {
+        target: QGroundControl.vimaanaAuth
+        function onLoggedInChanged() {
+            if (QGroundControl.vimaanaAuth.loggedIn) {
+                _startFirstRunPrompts()
+            } else {
+                closeIndicatorDrawer()
+                toolDrawer.visible = false
+            }
+        }
     }
 
     /// Saves main window position and size and re-opens it in the same position and size next time
@@ -836,5 +860,12 @@ ApplicationWindow {
                 Qt.callLater(destroy)
             }
         }
+    }
+
+    // Vimaana GCS: login gate. Covers the whole app (and blocks input) until the user is logged in.
+    VimaanaLoginScreen {
+        anchors.fill:   parent
+        z:              10000
+        visible:        !QGroundControl.vimaanaAuth.loggedIn
     }
 }

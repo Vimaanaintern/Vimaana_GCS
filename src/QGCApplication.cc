@@ -40,6 +40,7 @@
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoManager.h"
+#include "VimaanaAuthManager.h"
 #include "qgc_version.h"
 
 #ifndef QGC_NO_SERIAL_LINK
@@ -297,6 +298,9 @@ void QGCApplication::_initForNormalAppBoot()
 {
     (void) _initVideo();
 
+    // Vimaana GCS: load the saved login session before the UI is created (the login screen depends on it).
+    VimaanaAuthManager::instance()->init();
+
     (void) _initQmlRootWindow();
 
     AudioOutput::instance()->init(SettingsManager::instance()->appSettings()->audioVolume(),
@@ -362,8 +366,9 @@ void QGCApplication::_initForNormalAppBoot()
                            .arg(applicationName()));
     }
 
-    // Connect links with flag AutoconnectLink
-    LinkManager::instance()->startAutoConnectedLinks();
+    // Connect links with flag AutoconnectLink.
+    // Vimaana GCS: starts now if the user is logged in, otherwise right after login.
+    VimaanaAuthManager::instance()->appStartupComplete();
 
 #ifndef QGC_DAILY_BUILD
     QGCVersionCheck::instance()->start();

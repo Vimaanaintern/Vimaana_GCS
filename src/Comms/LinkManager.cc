@@ -139,6 +139,12 @@ void LinkManager::disconnectLinkConfiguration(LinkConfiguration *config)
 
 bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr &config)
 {
+    // Vimaana GCS: no drone connection before login. Every link (manual, auto-connect, USB, UDP) comes here.
+    if (!_vimaanaLoginGateOpen && !QGC::runningUnitTests()) {
+        qCDebug(LinkManagerLog) << "Link blocked: user is not logged in" << (config ? config->name() : QString());
+        return false;
+    }
+
     config->setSuppressAutoReconnect(false);
 
     SharedLinkInterfacePtr link = nullptr;
@@ -567,7 +573,7 @@ void LinkManager::_updateAutoConnectLinks()
     // Existing links still need fresh unplug checks while new connections are suspended.
     const auto ports = SerialPortManager::instance()->availablePorts();
 #endif
-    if (_connectionsSuspended) {
+    if (_connectionsSuspended || !_vimaanaLoginGateOpen) {
         return;
     }
 
