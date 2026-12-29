@@ -32,6 +32,13 @@ Rectangle {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
+    // Blue buttons for the login screens: solid blue for the main action, light blue for the others.
+    component LoginButton: QGCButton {
+        showBorder:         false
+        backgroundColor:    !enabled ? "#B0BEC5" : (primary ? "#1565C0" : "#E3F2FD")
+        textColor:          !enabled ? "white" : ((primary || pressed) ? "white" : "#1565C0")
+    }
+
     // Swallow all input so nothing behind the login screen can be used.
     MouseArea { anchors.fill: parent; hoverEnabled: true; preventStealing: true; onWheel: (wheel) => wheel.accepted = true }
 
@@ -53,16 +60,6 @@ Rectangle {
     function validUsername(u) { return /^[A-Za-z0-9_.-]{4,32}$/.test(u) }
     function validPassword(p) { return p.length >= 8 && /[A-Za-z]/.test(p) && /[0-9]/.test(p) }
     function validEmail(e)    { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) }
-
-    function purposeTitle(purpose) {
-        switch (purpose) {
-        case "register": return qsTr("Verify your email")
-        case "username": return qsTr("Forgot username")
-        case "password": return qsTr("Forgot password")
-        case "login":    return qsTr("New device verification")
-        }
-        return ""
-    }
 
     function startResendCooldown() { resendSeconds = 60 }
 
@@ -173,54 +170,12 @@ Rectangle {
                 Layout.alignment:       root._landscape ? Qt.AlignVCenter : Qt.AlignTop
                 spacing:                root._spacing
 
-
-                Rectangle {
-                    Layout.fillWidth:   true
-                    visible:            root.auth.testBuild
-                    color:              qgcPal.colorRed
-                    radius:             ScreenTools.defaultBorderRadius
-                    implicitHeight:     testLabel.implicitHeight + ScreenTools.defaultFontPixelHeight / 2
-                    QGCLabel {
-                        id:                     testLabel
-                        anchors.left:           parent.left
-                        anchors.right:          parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins:        ScreenTools.defaultFontPixelWidth / 2
-                        color:                  "white"
-                        text:                   qsTr("TEST BUILD\nserver: %1").arg(root.auth.serverUrl)
-                        font.bold:              true
-                        wrapMode:               Text.WrapAnywhere
-                        horizontalAlignment:    Text.AlignHCenter
-                    }
-                }
-
                 Image {
                     Layout.alignment:       Qt.AlignHCenter
                     source:                 "/res/QGCLogoFull.svg"
                     sourceSize.height:      ScreenTools.defaultFontPixelHeight * (root._landscape ? 7 : 5)
                     fillMode:               Image.PreserveAspectFit
                     Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * (root._landscape ? 7 : 5)
-                }
-
-                QGCLabel {
-                    Layout.fillWidth:       true
-                    horizontalAlignment:    Text.AlignHCenter
-                    font.pointSize:         ScreenTools.largeFontPointSize
-                    font.bold:              true
-                    text: {
-                        switch (root.page) {
-                        case "login":           return qsTr("Login")
-                        case "registerStart":   return qsTr("Register")
-                        case "otp":             return root.purposeTitle(root.otpPurpose)
-                        case "setCredentials":  return qsTr("Create username and password")
-                        case "forgotChoice":    return qsTr("Forgot username / password")
-                        case "forgotStart":     return root.otpPurpose === "username" ? qsTr("Forgot username") : qsTr("Forgot password")
-                        case "setUsername":     return qsTr("Set a new username")
-                        case "setPassword":     return qsTr("Set a new password")
-                        case "support":         return qsTr("Contact Vimaana")
-                        }
-                        return ""
-                    }
                 }
 
                 QGCLabel {
@@ -291,7 +246,7 @@ Rectangle {
                         inputMethodHints:   Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                         onAccepted:         loginButton.clicked()
                     }
-                    QGCButton {
+                    LoginButton {
                         id:                 loginButton
                         objectName:         "vimaana_loginButton"
                         Layout.fillWidth:   true
@@ -313,7 +268,7 @@ Rectangle {
                         columnSpacing:      root._margin
                         rowSpacing:         root._spacing
 
-                        QGCButton {
+                        LoginButton {
                             Layout.fillWidth:   true
                             objectName:         "vimaana_registerButton"
                             text:               qsTr("Register")
@@ -324,7 +279,7 @@ Rectangle {
                                 root.showPage("registerStart")
                             }
                         }
-                        QGCButton {
+                        LoginButton {
                             Layout.fillWidth:   true
                             objectName:         "vimaana_forgotButton"
                             text:               qsTr("Forgot username / password")
@@ -348,7 +303,7 @@ Rectangle {
                                 text:               root.auth.serverUrl
                                 inputMethodHints:   Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                             }
-                            QGCButton {
+                            LoginButton {
                                 text:       qsTr("Save")
                                 onClicked: {
                                     if (root.auth.setTestServerUrl(serverField.text)) {
@@ -388,7 +343,7 @@ Rectangle {
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhUppercaseOnly | Qt.ImhNoPredictiveText
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         primary:            true
                         objectName:         "vimaana_sendRegOtpButton"
@@ -403,7 +358,7 @@ Rectangle {
                             root.auth.startRegistration(regDroneId.text, regEmail.text)
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               qsTr("Back to login")
                         enabled:            !root._busy
@@ -427,7 +382,7 @@ Rectangle {
                         inputMethodHints:   Qt.ImhDigitsOnly
                         onAccepted:         verifyButton.clicked()
                     }
-                    QGCButton {
+                    LoginButton {
                         id:                 verifyButton
                         objectName:         "vimaana_verifyButton"
                         Layout.fillWidth:   true
@@ -443,14 +398,14 @@ Rectangle {
                             }
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               root.resendSeconds > 0 ? qsTr("Resend OTP in %1 s").arg(Math.ceil(root.resendSeconds))
                                                                    : qsTr("Resend OTP")
                         enabled:            !root._busy && root.resendSeconds <= 0
                         onClicked:          { root.errorText = ""; root.auth.resendOtp(root.otpPurpose) }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               qsTr("Cancel")
                         enabled:            !root._busy
@@ -487,7 +442,7 @@ Rectangle {
                         echoMode:           TextInput.Password
                         inputMethodHints:   Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         primary:            true
                         objectName:         "vimaana_createAccountButton"
@@ -506,7 +461,7 @@ Rectangle {
                             }
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         visible:            root._timeUp
                         text:               qsTr("Request a new OTP")
@@ -520,25 +475,25 @@ Rectangle {
                     visible:            root.page === "forgotChoice"
                     spacing:            parent.spacing
 
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         objectName:         "vimaana_forgotUsernameButton"
                         text:               qsTr("Forgot username")
                         onClicked:          { root.otpPurpose = "username"; forgotDroneId.text = loginDroneId.text; root.showPage("forgotStart") }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         objectName:         "vimaana_forgotPasswordButton"
                         text:               qsTr("Forgot password")
                         onClicked:          { root.otpPurpose = "password"; forgotDroneId.text = loginDroneId.text; root.showPage("forgotStart") }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         objectName:         "vimaana_supportButton"
                         text:               qsTr("Forgot username, email and password")
                         onClicked:          root.showPage("support")
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               qsTr("Back to login")
                         onClicked:          root.showPage("login")
@@ -565,7 +520,7 @@ Rectangle {
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         primary:            true
                         objectName:         "vimaana_sendRecoveryOtpButton"
@@ -580,7 +535,7 @@ Rectangle {
                             root.auth.startRecovery(root.otpPurpose, forgotDroneId.text, forgotEmail.text)
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               qsTr("Back")
                         enabled:            !root._busy
@@ -601,7 +556,7 @@ Rectangle {
                         Layout.fillWidth:   true
                         inputMethodHints:   Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         primary:            true
                         objectName:         "vimaana_saveUsernameButton"
@@ -616,7 +571,7 @@ Rectangle {
                             root.auth.completeRecovery("username", resetUsername.text)
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         visible:            root._timeUp
                         text:               qsTr("Request a new OTP")
@@ -646,7 +601,7 @@ Rectangle {
                         echoMode:           TextInput.Password
                         inputMethodHints:   Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         primary:            true
                         objectName:         "vimaana_savePasswordButton"
@@ -663,7 +618,7 @@ Rectangle {
                             }
                         }
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         visible:            root._timeUp
                         text:               qsTr("Request a new OTP")
@@ -682,7 +637,7 @@ Rectangle {
                         wrapMode:           Text.WordWrap
                         text: qsTr("If you have forgotten your username, email and password, the account can only be restored by Vimaana after you prove your identity.\n\nPlease contact: %1\n\nInclude your drone ID and proof of purchase.").arg(root.auth.supportContact)
                     }
-                    QGCButton {
+                    LoginButton {
                         Layout.fillWidth:   true
                         text:               qsTr("Back to login")
                         onClicked:          root.showPage("login")
