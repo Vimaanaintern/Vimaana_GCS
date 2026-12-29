@@ -215,19 +215,19 @@ class OtpTests(Base):
             "otp_locked",
         )
 
-    def test_otp_still_valid_just_before_5_minutes(self):
+    def test_otp_still_valid_just_before_15_minutes(self):
         self.ok("/register/start", {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE})
         code = self.last_otp()
-        self.clock.advance(5 * 60 - 1)
+        self.clock.advance(15 * 60 - 1)
         self.ok(
             "/otp/verify",
             {"drone_id": DRONE, "purpose": "register", "otp": code, "device_id": PHONE},
         )
 
-    def test_otp_expires_after_5_minutes(self):
+    def test_otp_expires_after_15_minutes(self):
         self.ok("/register/start", {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE})
         code = self.last_otp()
-        self.clock.advance(5 * 60 + 1)
+        self.clock.advance(15 * 60 + 1)
         self.err(
             "/otp/verify",
             {"drone_id": DRONE, "purpose": "register", "otp": code, "device_id": PHONE},
@@ -328,6 +328,28 @@ class WriteFlagTests(Base):
             "write_expired",
         )
         self.assertEqual(self.drone()["write_flag"], 0)
+
+    def test_late_email_still_gets_full_5_minutes_after_verify(self):
+        # Email arrives late: OTP typed at 14:30 after sending; the write window still starts at verification.
+        self.ok("/register/start", {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE})
+        code = self.last_otp()
+        self.clock.advance(14 * 60 + 30)
+        res = self.ok(
+            "/otp/verify",
+            {"drone_id": DRONE, "purpose": "register", "otp": code, "device_id": PHONE},
+        )
+        self.assertEqual(res["write_expires_in"], 5 * 60)
+        self.clock.advance(5 * 60 - 1)
+        self.ok(
+            "/register/complete",
+            {
+                "drone_id": DRONE,
+                "write_pass": res["write_pass"],
+                "username": "pilot01",
+                "password": "Secret123",
+                "device_id": PHONE,
+            },
+        )
 
     def test_write_at_4_59_still_works(self):
         wp = self.open_register_window()

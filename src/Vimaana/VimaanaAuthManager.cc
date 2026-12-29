@@ -393,7 +393,7 @@ void VimaanaAuthManager::_setOtpTimes(qint64 otpDeadlineMs, qint64 resendAvailab
 void VimaanaAuthManager::_noteOtpSent(const QJsonObject& reply)
 {
     // Times come from the server reply, so the screen always matches the server's rules.
-    const qint64 ttl = reply.value(QStringLiteral("otp_ttl")).toInteger(5 * 60);
+    const qint64 ttl = reply.value(QStringLiteral("otp_ttl")).toInteger(15 * 60);
     const qint64 resend = reply.value(QStringLiteral("resend_after")).toInteger(60);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     _setOtpTimes(now + ttl * 1000, now + resend * 1000);
