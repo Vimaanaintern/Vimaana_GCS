@@ -25,6 +25,8 @@
 -keep class org.mavlink.qgroundcontrol.QGCFtdiSerialDriver$QGCFtdiSerialPort { *; }
 -keep class org.mavlink.qgroundcontrol.QGCFtdiDriver { *; }
 -keep class org.mavlink.qgroundcontrol.QGCSDLManager { *; }
+# Vimaana GCS: encrypted login/key storage, called only from C++ (VimaanaSecureStore.cc) over JNI.
+-keep class org.mavlink.qgroundcontrol.VimaanaSecureStore { public static *; }
 
 # SDL - native method stubs required for JNI registration
 -keep class org.libsdl.app.** { *; }

@@ -177,5 +177,6 @@ private:
     QString _loginPassword;
     qint64 _writeDeadlineMs = 0;
     qint64 _otpDeadlineMs = 0;
+    QString _deviceIdCache;  ///< phone ID, same for every request of this app run
     qint64 _resendAvailableMs = 0;
 };

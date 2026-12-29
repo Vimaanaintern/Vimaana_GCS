@@ -159,7 +159,7 @@ Rectangle {
         }
 
         function onRequestFailed(operation, code, message) {
-            if (code === "write_expired" || code === "write_closed" || code === "write_denied") {
+            if (code === "write_expired") {
                 root.showError(qsTr("Time is up (5 minutes). Please request a new OTP."))
                 return
             }

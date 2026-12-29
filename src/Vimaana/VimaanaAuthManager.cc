@@ -179,13 +179,21 @@ QString VimaanaAuthManager::_keyName() const
 
 QString VimaanaAuthManager::_deviceId()
 {
+    // Cached for the whole app run: every request must carry the same phone ID, even if the
+    // secure store cannot be read (the server only lets the phone that verified the OTP write).
+    if (!_deviceIdCache.isEmpty()) {
+        return _deviceIdCache;
+    }
     QString id = VimaanaSecureStore::get(kStoreDeviceId);
     if (id.isEmpty()) {
         quint32 words[4];
         QRandomGenerator::system()->fillRange(words, 4);
         id = QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(words), sizeof(words)).toHex());
-        VimaanaSecureStore::put(kStoreDeviceId, id);
+        if (!VimaanaSecureStore::put(kStoreDeviceId, id)) {
+            qCWarning(VimaanaAuthLog) << "Secure store unavailable; phone ID kept in memory only";
+        }
     }
+    _deviceIdCache = id;
     return id;
 }
 
