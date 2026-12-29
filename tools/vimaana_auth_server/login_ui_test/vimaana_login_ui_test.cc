@@ -201,6 +201,14 @@ int main(int argc, char* argv[])
     int before = otpCount();
     click("sendRegOtpButton");
     CHECK(waitPage("otp"), "valid email + drone ID sends an OTP");
+    QTest::qWait(700);
+    {
+        const int otpLeft = root->property("otpSecondsLeft").toInt();
+        const int resend = root->property("resendSeconds").toInt();
+        CHECK(otpLeft > 290 && otpLeft <= 300 && obj("otpTimerLabel")->property("visible").toBool(),
+              qPrintable(QStringLiteral("OTP page shows 5:00 OTP timer (%1 s left)").arg(otpLeft)));
+        CHECK(resend > 50 && resend <= 60, qPrintable(QStringLiteral("resend wait from server (%1 s)").arg(resend)));
+    }
     fits("OTP page");
     shot("03_otp");
 
@@ -331,6 +339,8 @@ int main(int argc, char* argv[])
     before = otpCount();
     click("sendRecoveryOtpButton");
     CHECK(waitPage("otp"), "new OTP after going back");
+    QTest::qWait(700);
+    CHECK(root->property("otpSecondsLeft").toInt() > 290, "new OTP gets a fresh 5:00 OTP timer");
     setText("otpField", lastOtp(before));
     click("verifyButton");
     CHECK(waitPage("setUsername"), "OTP opens new username page");

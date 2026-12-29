@@ -65,11 +65,12 @@ PURPOSE_LOGIN = "login"
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(self, status: int, code: str, message: str, extra: dict[str, Any] | None = None):
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        self.extra = extra or {}
 
 
 def _sha256(text: str) -> str:
@@ -230,7 +231,10 @@ class AuthService:
         if existing and now - existing["created_at"] < OTP_RESEND_COOLDOWN_S:
             wait = int(OTP_RESEND_COOLDOWN_S - (now - existing["created_at"])) + 1
             raise ApiError(
-                429, "otp_cooldown", f"Please wait {wait} s before requesting a new OTP."
+                429,
+                "otp_cooldown",
+                f"Please wait {wait} s before requesting a new OTP.",
+                {"retry_after": wait},
             )
         code = f"{secrets.randbelow(1_000_000):06d}"
         self.db.execute(
@@ -675,7 +679,7 @@ class AuthService:
                 # Rule violations are checked before any user data is written, so committing here only
                 # keeps the counters that must survive a failed attempt (wrong OTP, failed login).
                 self.db.commit()
-                return err.status, {"error": err.code, "message": err.message}
+                return err.status, {"error": err.code, "message": err.message, **err.extra}
             except Exception:
                 self.db.rollback()
                 raise

@@ -238,7 +238,8 @@ class OtpTests(Base):
     def test_resend_allowed_once_per_minute(self):
         body = {"drone_id": DRONE, "email": EMAIL, "device_id": PHONE}
         self.ok("/register/start", body)
-        self.err("/register/start", body, 429, "otp_cooldown")
+        res = self.err("/register/start", body, 429, "otp_cooldown")
+        self.assertEqual(res["retry_after"], 61)
         self.clock.advance(61)
         self.ok("/register/start", body)
 

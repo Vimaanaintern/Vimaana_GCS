@@ -16,7 +16,8 @@ Rectangle {
     property string otpPurpose:     ""      // register / username / password / login
     property string errorText:      ""
     property string infoText:       ""
-    property int    resendSeconds:  0
+    property int    resendSeconds:  0      // seconds until "Resend OTP" is allowed (from the server's times)
+    property int    otpSecondsLeft: 0      // seconds the current OTP is still valid
     property int    writeSecondsLeft: 0
 
     readonly property real  _margin:        ScreenTools.defaultFontPixelWidth * 2
@@ -29,6 +30,7 @@ Rectangle {
     readonly property bool  _busy:          auth.busy
     readonly property bool  _writePage:     page === "setCredentials" || page === "setUsername" || page === "setPassword"
     readonly property bool  _timeUp:        _writePage && writeSecondsLeft <= 0
+    readonly property bool  _otpExpired:    page === "otp" && otpSecondsLeft <= 0
 
     readonly property color _errorColor:    "#D32F2F"   // red
     readonly property color _infoColor:     "#2E7D32"   // green
@@ -74,7 +76,13 @@ Rectangle {
     function validPassword(p) { return p.length >= 8 && /[A-Za-z]/.test(p) && /[0-9]/.test(p) }
     function validEmail(e)    { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) }
 
-    function startResendCooldown() { resendSeconds = 60 }
+    // OTP valid-for and resend countdowns, both taken from the server's reply (see VimaanaAuthManager).
+    // They only change when the server says so: a new OTP restarts them, an expired OTP stops them.
+    function updateOtpTimes() {
+        const now = Date.now()
+        otpSecondsLeft = auth.otpDeadlineMs > 0 ? Math.max(0, Math.ceil((auth.otpDeadlineMs - now) / 1000)) : 0
+        resendSeconds  = auth.resendAvailableMs > 0 ? Math.max(0, Math.ceil((auth.resendAvailableMs - now) / 1000)) : 0
+    }
 
     // Page that comes before the OTP / "set" pages for each purpose (used by the Back buttons).
     function previousPageFor(purpose) {
@@ -88,12 +96,12 @@ Rectangle {
         loginUsername.text = auth.username
     }
 
-    // "Resend OTP" is allowed once a minute (the server enforces it too).
     Timer {
-        interval:       1000
-        running:        root.resendSeconds > 0
-        repeat:         true
-        onTriggered:    root.resendSeconds = Math.max(0, root.resendSeconds - 1)
+        interval:           500
+        running:            root.visible && root.page === "otp"
+        repeat:             true
+        triggeredOnStart:   true
+        onTriggered:        root.updateOtpTimes()
     }
 
     // Countdown for the 5-minute write window. Display only: the server refuses writes after the deadline.
@@ -109,10 +117,12 @@ Rectangle {
     Connections {
         target: root.auth
 
+        function onOtpTimesChanged() { root.updateOtpTimes() }
+
         function onOtpSent(purpose) {
             root.otpPurpose = purpose
             otpField.text = ""
-            root.startResendCooldown()
+            root.updateOtpTimes()
             root.infoText = purpose === "login"
                     ? qsTr("This phone does not have the drone key yet. An OTP was sent to the email registered for this drone.")
                     : qsTr("An OTP was sent to %1.").arg(root.auth.pendingEmail)
@@ -196,6 +206,21 @@ Rectangle {
                     sourceSize.height:      ScreenTools.defaultFontPixelHeight * (root._landscape ? 7 : 5)
                     fillMode:               Image.PreserveAspectFit
                     Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * (root._landscape ? 7 : 5)
+                }
+
+                // OTP page: how long the OTP is still valid. Stops at "OTP expired"; only a new OTP restarts it.
+                QGCLabel {
+                    objectName:         "vimaana_otpTimerLabel"
+                    Layout.alignment:   Qt.AlignHCenter
+                    Layout.fillWidth:   true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode:           Text.WordWrap
+                    visible:            root.page === "otp"
+                    font.pointSize:     ScreenTools.largeFontPointSize
+                    font.bold:          true
+                    color:              root.otpSecondsLeft <= 60 ? root._errorColor : qgcPal.text
+                    text:               root._otpExpired ? qsTr("OTP expired. Tap Resend OTP.")
+                                                         : qsTr("OTP valid for %1").arg(root.mmss(root.otpSecondsLeft))
                 }
 
                 // Countdown shown on every "set" page: the server closes the write window after 5 minutes.
@@ -409,7 +434,7 @@ Rectangle {
                         Layout.fillWidth:   true
                         primary:            true
                         text:               root._busy ? qsTr("Please wait...") : qsTr("Verify")
-                        enabled:            !root._busy && otpField.text.length === 6
+                        enabled:            !root._busy && otpField.text.length === 6 && !root._otpExpired
                         onClicked: {
                             root.errorText = ""
                             if (root.otpPurpose === "login") {
@@ -421,7 +446,8 @@ Rectangle {
                     }
                     LoginButton {
                         Layout.fillWidth:   true
-                        text:               root.resendSeconds > 0 ? qsTr("Resend OTP in %1 s").arg(Math.ceil(root.resendSeconds))
+                        objectName:         "vimaana_resendButton"
+                        text:               root.resendSeconds > 0 ? qsTr("Resend OTP in %1 s").arg(root.resendSeconds)
                                                                    : qsTr("Resend OTP")
                         enabled:            !root._busy && root.resendSeconds <= 0
                         onClicked:          { root.errorText = ""; root.auth.resendOtp(root.otpPurpose) }

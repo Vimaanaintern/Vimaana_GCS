@@ -41,6 +41,8 @@ class VimaanaAuthManager : public QObject
     Q_PROPERTY(QString droneId READ droneId NOTIFY accountChanged)
     Q_PROPERTY(qint64 sessionExpiresAt READ sessionExpiresAt NOTIFY accountChanged)
     Q_PROPERTY(qint64 writeDeadlineMs READ writeDeadlineMs NOTIFY writeDeadlineChanged)
+    Q_PROPERTY(qint64 otpDeadlineMs READ otpDeadlineMs NOTIFY otpTimesChanged)
+    Q_PROPERTY(qint64 resendAvailableMs READ resendAvailableMs NOTIFY otpTimesChanged)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY serverUrlChanged)
     Q_PROPERTY(bool testBuild READ testBuild CONSTANT)
     Q_PROPERTY(QString supportContact READ supportContact CONSTANT)
@@ -83,6 +85,12 @@ public:
 
     qint64 writeDeadlineMs() const { return _writeDeadlineMs; }
 
+    /// When the current OTP stops being valid (0 = no OTP pending). Display only: the server decides.
+    qint64 otpDeadlineMs() const { return _otpDeadlineMs; }
+
+    /// When "Resend OTP" is allowed again (0 = now).
+    qint64 resendAvailableMs() const { return _resendAvailableMs; }
+
     QString serverUrl() const { return _serverUrl; }
 
     bool testBuild() const;
@@ -113,6 +121,7 @@ signals:
     void busyChanged();
     void accountChanged();
     void writeDeadlineChanged();
+    void otpTimesChanged();
     void serverUrlChanged();
     void pendingChanged();
 
@@ -135,6 +144,8 @@ private:
     void _touchLastSeen();
     void _checkSessionOnline();
     void _setWriteDeadline(qint64 ms);
+    void _setOtpTimes(qint64 otpDeadlineMs, qint64 resendAvailableMs);
+    void _noteOtpSent(const QJsonObject& reply);
     QString _deviceId();
     QString _keyName() const;
     bool _sessionTimeValid() const;
@@ -165,4 +176,6 @@ private:
     QString _loginUsername;
     QString _loginPassword;
     qint64 _writeDeadlineMs = 0;
+    qint64 _otpDeadlineMs = 0;
+    qint64 _resendAvailableMs = 0;
 };

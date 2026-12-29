@@ -328,6 +328,7 @@ void VimaanaAuthManager::_handleSession(const QJsonObject& reply)
     _loginPassword.fill(QLatin1Char('0'));
     _loginPassword.clear();
     _setWriteDeadline(0);
+    _setOtpTimes(0, 0);
     emit accountChanged();
     _setLoggedIn(true);
     emit loginSucceeded();
@@ -380,6 +381,24 @@ void VimaanaAuthManager::_setWriteDeadline(qint64 ms)
     }
 }
 
+void VimaanaAuthManager::_setOtpTimes(qint64 otpDeadlineMs, qint64 resendAvailableMs)
+{
+    if (_otpDeadlineMs != otpDeadlineMs || _resendAvailableMs != resendAvailableMs) {
+        _otpDeadlineMs = otpDeadlineMs;
+        _resendAvailableMs = resendAvailableMs;
+        emit otpTimesChanged();
+    }
+}
+
+void VimaanaAuthManager::_noteOtpSent(const QJsonObject& reply)
+{
+    // Times come from the server reply, so the screen always matches the server's rules.
+    const qint64 ttl = reply.value(QStringLiteral("otp_ttl")).toInteger(5 * 60);
+    const qint64 resend = reply.value(QStringLiteral("resend_after")).toInteger(60);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    _setOtpTimes(now + ttl * 1000, now + resend * 1000);
+}
+
 // ------------------------------------------------------------------------------------------------ network
 
 void VimaanaAuthManager::_post(const QString& operation, const QString& route, const QJsonObject& body,
@@ -425,6 +444,15 @@ void VimaanaAuthManager::_post(const QString& operation, const QString& route, c
             if (code == QLatin1String("write_expired") || code == QLatin1String("write_closed")) {
                 _writePass.clear();
                 _setWriteDeadline(0);
+            } else if (code == QLatin1String("otp_expired") || code == QLatin1String("otp_locked") ||
+                       code == QLatin1String("otp_invalid")) {
+                // The OTP is gone on the server: no countdown, and a new OTP can be requested right away.
+                _setOtpTimes(0, 0);
+            } else if (code == QLatin1String("otp_cooldown")) {
+                const qint64 wait = obj.value(QStringLiteral("retry_after")).toInteger(0);
+                if (wait > 0) {
+                    _setOtpTimes(_otpDeadlineMs, QDateTime::currentMSecsSinceEpoch() + wait * 1000);
+                }
             }
             emit requestFailed(operation, code.isEmpty() ? QStringLiteral("http_%1").arg(status) : code, message);
             return;
@@ -446,6 +474,7 @@ void VimaanaAuthManager::cancelPending()
     _loginPassword.fill(QLatin1Char('0'));
     _loginPassword.clear();
     _setWriteDeadline(0);
+    _setOtpTimes(0, 0);
 }
 
 bool VimaanaAuthManager::setTestServerUrl(const QString& url)
@@ -476,8 +505,10 @@ void VimaanaAuthManager::startRegistration(const QString& droneId, const QString
     _pendingEmail = email.trimmed();
     emit pendingChanged();
     QJsonObject body{{"drone_id", _pendingDroneId}, {"email", _pendingEmail}, {"device_id", _deviceId()}};
-    _post(QStringLiteral("register_start"), QStringLiteral("/register/start"), body,
-          [this](const QJsonObject&) { emit otpSent(QStringLiteral("register")); });
+    _post(QStringLiteral("register_start"), QStringLiteral("/register/start"), body, [this](const QJsonObject& obj) {
+        _noteOtpSent(obj);
+        emit otpSent(QStringLiteral("register"));
+    });
 }
 
 void VimaanaAuthManager::startRecovery(const QString& purpose, const QString& droneId, const QString& email)
@@ -488,7 +519,10 @@ void VimaanaAuthManager::startRecovery(const QString& purpose, const QString& dr
     QJsonObject body{
         {"drone_id", _pendingDroneId}, {"email", _pendingEmail}, {"purpose", purpose}, {"device_id", _deviceId()}};
     _post(QStringLiteral("recover_start"), QStringLiteral("/recover/start"), body,
-          [this, purpose](const QJsonObject&) { emit otpSent(purpose); });
+          [this, purpose](const QJsonObject& obj) {
+              _noteOtpSent(obj);
+              emit otpSent(purpose);
+          });
 }
 
 void VimaanaAuthManager::resendOtp(const QString& purpose)
@@ -508,6 +542,7 @@ void VimaanaAuthManager::verifyOtp(const QString& purpose, const QString& otp)
         {"drone_id", _pendingDroneId}, {"purpose", purpose}, {"otp", otp.trimmed()}, {"device_id", _deviceId()}};
     _post(QStringLiteral("otp_verify"), QStringLiteral("/otp/verify"), body, [this, purpose](const QJsonObject& obj) {
         _writePass = jsonString(obj, "write_pass");
+        _setOtpTimes(0, 0);
         const qint64 seconds = obj.value(QStringLiteral("write_expires_in")).toInteger();
         // The server enforces the 5 minutes; this deadline only drives the countdown on screen.
         _setWriteDeadline(QDateTime::currentMSecsSinceEpoch() + seconds * 1000);
@@ -555,6 +590,7 @@ void VimaanaAuthManager::login(const QString& droneId, const QString& username, 
     _post(QStringLiteral("login"), QStringLiteral("/login"), body, [this](const QJsonObject& obj) {
         if (jsonString(obj, "status") == QLatin1String("otp_required")) {
             _loginTicket = jsonString(obj, "login_ticket");
+            _noteOtpSent(obj);
             emit otpSent(QStringLiteral("login"));
             return;
         }
