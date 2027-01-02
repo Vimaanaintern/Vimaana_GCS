@@ -1,10 +1,25 @@
 # Vimaana GCS account server (TEST server)
 
 `vimaana_auth_server.py` is a **test** version of the Vimaana account server. It follows the exact API and rules
-the Vimaana GCS app uses, so the APK can be tested before the real server exists. It needs only Python 3.10+
-(no packages). OTP emails are **printed in the server window** instead of being emailed.
+the Vimaana GCS app uses, so the APK can be tested before the real server exists. It stores everything in
+**PostgreSQL** (tables in `schema.sql`) and needs Python 3.10+ with the `psycopg` driver.
+OTP emails are **printed in the server window** instead of being emailed.
 
-Do not use it for customers: signing keys are stored unencrypted in the SQLite file and there is no HTTPS.
+Do not use it for customers: signing keys are stored unencrypted in the database and there is no HTTPS.
+
+## Database
+
+| Table | What it holds |
+|---|---|
+| `drones` | one row per drone: drone ID, signing key, firmware checksum, created, buyer email, status, username, password hash, write flag, login lock |
+| `otps` | pending OTP per drone and purpose (only the hash of the code) |
+| `sessions` | 30-day logins (only the hash of the token) |
+| `recovery_grants` | "next login on this phone gets the key" after a recovery |
+| `audit` | every security event (OTP sent, key delivered, login failed, ...) |
+| `drones_readable`, `audit_readable` | views with readable times and no keys or hashes, for looking at the data |
+
+The server creates the tables when it starts (safe to run again). Usernames are unique ignoring upper/lower case,
+and the database itself refuses bad values (unknown status, key that is not 64 hex characters, ...).
 
 ## Rules it enforces
 
@@ -20,6 +35,29 @@ Do not use it for customers: signing keys are stored unencrypted in the SQLite f
 | Password reset | logs out all other phones |
 | Login protection | 5 wrong passwords -> locked 15 minutes |
 | Blocked drone | logins refused, sessions ended, app logs out at next online check |
+
+## Set up PostgreSQL on your laptop (once)
+
+1. Install PostgreSQL from https://www.postgresql.org/download/windows/ (the EDB installer). Remember the
+   password you give the `postgres` user; keep port 5432. Stack Builder is not needed.
+2. Install the Python driver:
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+3. Create the database user and the database (Git Bash; change `17` to your PostgreSQL version and put
+   the `postgres` password from step 1 after `PGPASSWORD=`):
+   ```bash
+   PSQL="/c/Program Files/PostgreSQL/17/bin/psql.exe"
+   PGPASSWORD='postgres-password' "$PSQL" -U postgres -c "CREATE USER vimaana PASSWORD 'vimaana-test'"
+   PGPASSWORD='postgres-password' "$PSQL" -U postgres -c "CREATE DATABASE vimaana_gcs OWNER vimaana"
+   ```
+
+The server connects to `postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs` by default. To use
+another user, password or database, set it once per Git Bash window:
+
+```bash
+export VIMAANA_DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/DATABASE'
+```
 
 ## Run it on your laptop
 
@@ -43,6 +81,14 @@ Other commands:
 python3 vimaana_auth_server.py list                               # drones, owners, write flag
 python3 vimaana_auth_server.py block --drone-id VT-TEST-0001      # stolen drone: ends all sessions
 python3 vimaana_auth_server.py unblock --drone-id VT-TEST-0001
+python3 vimaana_auth_server.py reset-db --yes                     # delete everything, start fresh
+```
+
+Look at the data with psql:
+
+```bash
+PGPASSWORD='vimaana-test' "$PSQL" -U vimaana -d vimaana_gcs -c "SELECT * FROM drones_readable"
+PGPASSWORD='vimaana-test' "$PSQL" -U vimaana -d vimaana_gcs -c "SELECT * FROM audit_readable ORDER BY id DESC LIMIT 20"
 ```
 
 ## API (all POST, JSON, prefix /api/v1)
@@ -61,14 +107,19 @@ python3 vimaana_auth_server.py unblock --drone-id VT-TEST-0001
 
 ## Tests
 
+The tests wipe their database, so they use a separate one (never the main `vimaana_gcs`):
+
 ```bash
+PGPASSWORD='postgres-password' "$PSQL" -U postgres -c "CREATE DATABASE vimaana_gcs_test OWNER vimaana"
 python3 test_vimaana_auth_server.py -v        # every server rule (fake clock for 5 min / 15 min / 30 days)
 ```
+
+Another test database can be given with `VIMAANA_TEST_DATABASE_URL`.
 
 `app_logic_test/` builds the app's real `src/Vimaana/VimaanaAuthManager` and drives it against this server
 (registration, offline restart, clock moved back, 30-day expiry, logout, new-phone OTP, recovery, blocked drone).
 `login_ui_test/` runs the real `VimaanaLoginScreen.qml` with simple stand-ins for QGC controls and saves a
-screenshot of every step. Both need Qt 6 development packages:
+screenshot of every step. Both use the same test database and need Qt 6 development packages:
 
 ```bash
 cmake -S app_logic_test -B /tmp/b1 && cmake --build /tmp/b1 && /tmp/b1/vimaana_auth_logic_test

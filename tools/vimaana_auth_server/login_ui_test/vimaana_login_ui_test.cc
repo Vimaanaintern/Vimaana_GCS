@@ -9,7 +9,6 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QImage>
@@ -72,14 +71,22 @@ int main(int argc, char* argv[])
     QDir().mkpath(outDir);
 
     // ---- test server
-    QTemporaryDir tmp;
-    const QString db = tmp.filePath(QStringLiteral("ui.db"));
+    // PostgreSQL test database: wiped at the start of every run.
+    const QString db =
+        qEnvironmentVariable("VIMAANA_TEST_DATABASE_URL",
+                             QStringLiteral("postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs_test"));
     const QString script = QStringLiteral(VIMAANA_REPO_DIR "/tools/vimaana_auth_server/vimaana_auth_server.py");
     {
         QProcess p;
         p.start(QStringLiteral("python3"),
-                {script, QStringLiteral("--db"), db, QStringLiteral("add-drone"), QStringLiteral("--drone-id"),
-                 QStringLiteral("VT-7K3F-9QX2"), QStringLiteral("--email"), QStringLiteral("buyer@example.com")});
+                {script, QStringLiteral("--database-url"), db, QStringLiteral("reset-db"), QStringLiteral("--yes")});
+        p.waitForFinished(15000);
+    }
+    {
+        QProcess p;
+        p.start(QStringLiteral("python3"), {script, QStringLiteral("--database-url"), db, QStringLiteral("add-drone"),
+                                            QStringLiteral("--drone-id"), QStringLiteral("VT-7K3F-9QX2"),
+                                            QStringLiteral("--email"), QStringLiteral("buyer@example.com")});
         p.waitForFinished(15000);
     }
     QTcpServer probe;
@@ -92,8 +99,8 @@ int main(int argc, char* argv[])
     QObject::connect(&server, &QProcess::readyReadStandardOutput, [&] { serverOut += server.readAllStandardOutput(); });
     server.start(
         QStringLiteral("python3"),
-        {QStringLiteral("-u"), script, QStringLiteral("--db"), db, QStringLiteral("serve"), QStringLiteral("--host"),
-         QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QString::number(port)});
+        {QStringLiteral("-u"), script, QStringLiteral("--database-url"), db, QStringLiteral("serve"),
+         QStringLiteral("--host"), QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QString::number(port)});
     (void) QTest::qWaitFor([&] { return serverOut.contains("TEST server on"); }, 8000);
 
     auto otpCount = [&] {

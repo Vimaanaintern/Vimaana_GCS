@@ -15,13 +15,15 @@ Implements the login / registration / recovery rules used by the Vimaana GCS app
   on a phone that does not hold the key (after an email OTP).
 * A login gives a 30-day session.
 
-Standard library only. OTP emails are printed to the console (test server).
+Database: PostgreSQL (tables in schema.sql, created at start-up). Needs: pip install "psycopg[binary]".
+OTP emails are printed to the console (test server).
 
-Usage:
+Usage (database from --database-url or the VIMAANA_DATABASE_URL environment variable):
     python3 vimaana_auth_server.py add-drone --drone-id VT-7K3F-9QX2 --email buyer@example.com
     python3 vimaana_auth_server.py serve --host 0.0.0.0 --port 8000
     python3 vimaana_auth_server.py list
     python3 vimaana_auth_server.py block --drone-id VT-7K3F-9QX2
+    python3 vimaana_auth_server.py reset-db --yes        # delete everything and start fresh
 """
 
 from __future__ import annotations
@@ -31,17 +33,32 @@ import contextlib
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
-import sqlite3
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+
+try:
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    from psycopg.rows import dict_row
+except ImportError:  # pragma: no cover - friendly message instead of a traceback
+    sys.exit('PostgreSQL driver missing. Install it with:  python -m pip install "psycopg[binary]"')
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
+
+Row = dict[str, Any]
+
+DEFAULT_DATABASE_URL = "postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs"
+SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+ALL_TABLES = ("audit", "recovery_grants", "sessions", "otps", "drones")
+ALL_VIEWS = ("drones_readable", "audit_readable")
 
 API_PREFIX = "/api/v1"
 
@@ -101,78 +118,62 @@ def _norm_drone(drone_id: str) -> str:
     return drone_id.strip().upper()
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS drones (
-    drone_id            TEXT PRIMARY KEY,
-    signing_key         TEXT NOT NULL,          -- test server: stored as hex (real server: encrypted)
-    firmware_checksum   TEXT NOT NULL DEFAULT '',
-    created_at          REAL NOT NULL,
-    owner_email         TEXT NOT NULL,
-    status              TEXT NOT NULL DEFAULT 'active',   -- active / blocked
-    username            TEXT UNIQUE COLLATE NOCASE,
-    password_hash       TEXT,
-    registered_at       REAL,
-    -- write flag
-    write_flag          INTEGER NOT NULL DEFAULT 0,
-    write_until         REAL NOT NULL DEFAULT 0,
-    write_purpose       TEXT,
-    write_pass_hash     TEXT,
-    write_device        TEXT,
-    -- login protection
-    login_failures      INTEGER NOT NULL DEFAULT 0,
-    login_locked_until  REAL NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS otps (
-    drone_id    TEXT NOT NULL,
-    purpose     TEXT NOT NULL,
-    code_hash   TEXT NOT NULL,
-    created_at  REAL NOT NULL,
-    expires_at  REAL NOT NULL,
-    attempts    INTEGER NOT NULL DEFAULT 0,
-    ticket_hash TEXT,
-    device_id   TEXT,
-    PRIMARY KEY (drone_id, purpose)
-);
-CREATE TABLE IF NOT EXISTS sessions (
-    token_hash  TEXT PRIMARY KEY,
-    drone_id    TEXT NOT NULL,
-    device_id   TEXT NOT NULL,
-    issued_at   REAL NOT NULL,
-    expires_at  REAL NOT NULL,
-    revoked     INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS recovery_grants (
-    drone_id    TEXT NOT NULL,
-    device_id   TEXT NOT NULL,
-    expires_at  REAL NOT NULL,
-    PRIMARY KEY (drone_id, device_id)
-);
-CREATE TABLE IF NOT EXISTS audit (
-    at          REAL NOT NULL,
-    drone_id    TEXT,
-    event       TEXT NOT NULL,
-    device_id   TEXT,
-    detail      TEXT
-);
-"""
-
-
 class AuthService:
     """All rules live here; the HTTP layer only translates JSON."""
 
     def __init__(
         self,
-        db_path: str = ":memory:",
+        database_url: str = DEFAULT_DATABASE_URL,
         clock: Callable[[], float] = time.time,
         mailer: Callable[[str, str, str], None] | None = None,
     ):
-        self.db = sqlite3.connect(db_path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.executescript(SCHEMA)
+        # One connection; every request runs under self.lock as one transaction.
+        self.database_url = database_url
+        self.db: psycopg.Connection[Row] = self._connect()
+        self.create_schema()
         self.lock = threading.Lock()
         self.clock = clock
         self.outbox: list[dict[str, str]] = []
         self.mailer = mailer or self._console_mailer
+
+    # ---------------------------------------------------------------- database
+    def _connect(self) -> psycopg.Connection[Row]:
+        conninfo = make_conninfo(self.database_url, connect_timeout=10)
+        # cast: psycopg's overloads for row_factory are not understood by every type checker version.
+        return cast(
+            "psycopg.Connection[Row]", psycopg.connect(conninfo, row_factory=cast("Any", dict_row))
+        )
+
+    def _ensure_connection(self) -> None:
+        """Reconnect if PostgreSQL was restarted or the connection dropped."""
+        if self.db.closed or self.db.broken:
+            with contextlib.suppress(Exception):
+                self.db.close()
+            self.db = self._connect()
+
+    def create_schema(self) -> None:
+        # schema.sql is our own file, not user input.
+        self.db.execute(cast("Any", SCHEMA_FILE.read_text(encoding="utf-8")))
+        self.db.commit()
+
+    def reset_database(self) -> None:
+        """Drop every Vimaana table and view, then create them again (all data is lost)."""
+        for view in ALL_VIEWS:
+            self.db.execute(f"DROP VIEW IF EXISTS {view}")
+        for table in ALL_TABLES:
+            self.db.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
+        self.db.commit()
+        self.create_schema()
+
+    @contextlib.contextmanager
+    def _tx(self) -> Iterator[None]:
+        """Commit on success, roll back on any error."""
+        try:
+            yield
+        except BaseException:
+            self.db.rollback()
+            raise
+        self.db.commit()
 
     # ---------------------------------------------------------------- helpers
     def _console_mailer(self, to: str, subject: str, body: str) -> None:
@@ -189,12 +190,12 @@ class AuthService:
         self, drone_id: str | None, event: str, device_id: str | None = None, detail: str = ""
     ) -> None:
         self.db.execute(
-            "INSERT INTO audit VALUES (?,?,?,?,?)",
+            "INSERT INTO audit (at, drone_id, event, device_id, detail) VALUES (%s,%s,%s,%s,%s)",
             (self.clock(), drone_id, event, device_id, detail),
         )
 
-    def _drone(self, drone_id: str) -> sqlite3.Row | None:
-        return self.db.execute("SELECT * FROM drones WHERE drone_id=?", (drone_id,)).fetchone()
+    def _drone(self, drone_id: str) -> Row | None:
+        return self.db.execute("SELECT * FROM drones WHERE drone_id=%s", (drone_id,)).fetchone()
 
     @staticmethod
     def _require(body: dict[str, Any], *names: str) -> list[str]:
@@ -206,7 +207,7 @@ class AuthService:
             values.append(value.strip())
         return values
 
-    def _matching_drone(self, drone_id: str, email: str) -> sqlite3.Row:
+    def _matching_drone(self, drone_id: str, email: str) -> Row:
         drone = self._drone(_norm_drone(drone_id))
         # Same answer for unknown drone and wrong email, so the API does not reveal which drone IDs exist.
         if drone is None or not hmac.compare_digest(drone["owner_email"], _norm_email(email)):
@@ -219,14 +220,14 @@ class AuthService:
 
     def _send_otp(
         self,
-        drone: sqlite3.Row,
+        drone: Row,
         purpose: str,
         ticket_hash: str | None = None,
         device_id: str | None = None,
     ) -> None:
         now = self.clock()
         existing = self.db.execute(
-            "SELECT created_at FROM otps WHERE drone_id=? AND purpose=?",
+            "SELECT created_at FROM otps WHERE drone_id=%s AND purpose=%s",
             (drone["drone_id"], purpose),
         ).fetchone()
         if existing and now - existing["created_at"] < OTP_RESEND_COOLDOWN_S:
@@ -239,7 +240,11 @@ class AuthService:
             )
         code = f"{secrets.randbelow(1_000_000):06d}"
         self.db.execute(
-            "INSERT OR REPLACE INTO otps VALUES (?,?,?,?,?,0,?,?)",
+            "INSERT INTO otps (drone_id, purpose, code_hash, created_at, expires_at, attempts, ticket_hash, device_id) "
+            "VALUES (%s,%s,%s,%s,%s,0,%s,%s) "
+            "ON CONFLICT (drone_id, purpose) DO UPDATE SET code_hash=EXCLUDED.code_hash, "
+            "created_at=EXCLUDED.created_at, expires_at=EXCLUDED.expires_at, attempts=0, "
+            "ticket_hash=EXCLUDED.ticket_hash, device_id=EXCLUDED.device_id",
             (
                 drone["drone_id"],
                 purpose,
@@ -264,15 +269,17 @@ class AuthService:
         )
         self._audit(drone["drone_id"], f"otp_sent:{purpose}", device_id)
 
-    def _check_otp(self, drone_id: str, purpose: str, code: str) -> sqlite3.Row:
+    def _check_otp(self, drone_id: str, purpose: str, code: str) -> Row:
         now = self.clock()
         row = self.db.execute(
-            "SELECT * FROM otps WHERE drone_id=? AND purpose=?", (drone_id, purpose)
+            "SELECT * FROM otps WHERE drone_id=%s AND purpose=%s", (drone_id, purpose)
         ).fetchone()
         if row is None:
             raise ApiError(400, "otp_invalid", "No OTP was requested. Please request a new one.")
         if now > row["expires_at"]:
-            self.db.execute("DELETE FROM otps WHERE drone_id=? AND purpose=?", (drone_id, purpose))
+            self.db.execute(
+                "DELETE FROM otps WHERE drone_id=%s AND purpose=%s", (drone_id, purpose)
+            )
             raise ApiError(400, "otp_expired", "This OTP has expired. Please request a new one.")
         if row["attempts"] >= OTP_MAX_ATTEMPTS:
             raise ApiError(429, "otp_locked", "Too many wrong attempts. Please request a new OTP.")
@@ -280,7 +287,7 @@ class AuthService:
             row["code_hash"], _sha256(f"{drone_id}:{purpose}:{code.strip()}")
         ):
             self.db.execute(
-                "UPDATE otps SET attempts=attempts+1 WHERE drone_id=? AND purpose=?",
+                "UPDATE otps SET attempts=attempts+1 WHERE drone_id=%s AND purpose=%s",
                 (drone_id, purpose),
             )
             left = OTP_MAX_ATTEMPTS - row["attempts"] - 1
@@ -292,12 +299,12 @@ class AuthService:
                 if left
                 else "Wrong OTP. Please request a new one.",
             )
-        self.db.execute("DELETE FROM otps WHERE drone_id=? AND purpose=?", (drone_id, purpose))
+        self.db.execute("DELETE FROM otps WHERE drone_id=%s AND purpose=%s", (drone_id, purpose))
         return row
 
     def _consume_write_pass(
         self, drone_id: str, purpose: str, write_pass: str, device_id: str
-    ) -> sqlite3.Row:
+    ) -> Row:
         """Write flag check: open, not expired, same purpose, same phone, matching one-time pass."""
         now = self.clock()
         drone = self._drone(_norm_drone(drone_id))
@@ -318,8 +325,8 @@ class AuthService:
 
     def _close_write(self, drone_id: str) -> None:
         self.db.execute(
-            "UPDATE drones SET write_flag=0, write_until=0, write_purpose=NULL, write_pass_hash=NULL, "
-            "write_device=NULL WHERE drone_id=?",
+            "UPDATE drones SET write_flag=FALSE, write_until=0, write_purpose=NULL, write_pass_hash=NULL, "
+            "write_device=NULL WHERE drone_id=%s",
             (drone_id,),
         )
 
@@ -345,11 +352,12 @@ class AuthService:
                 "Password must be at least 8 characters with letters and numbers.",
             )
 
-    def _new_session(self, drone: sqlite3.Row, device_id: str, with_key: bool) -> dict[str, Any]:
+    def _new_session(self, drone: Row, device_id: str, with_key: bool) -> dict[str, Any]:
         now = self.clock()
         token = secrets.token_urlsafe(32)
         self.db.execute(
-            "INSERT INTO sessions VALUES (?,?,?,?,?,0)",
+            "INSERT INTO sessions (token_hash, drone_id, device_id, issued_at, expires_at) "
+            "VALUES (%s,%s,%s,%s,%s)",
             (_sha256(token), drone["drone_id"], device_id, now, now + SESSION_TTL_S),
         )
         result: dict[str, Any] = {
@@ -389,23 +397,23 @@ class AuthService:
         key = (signing_key or secrets.token_hex(32)).lower()
         if not HEX_KEY_RE.match(key):
             raise ValueError("Signing key must be 64 hex characters (32 bytes).")
-        with self.lock, self.db:
+        with self.lock, self._tx():
             self.db.execute(
                 "INSERT INTO drones (drone_id, signing_key, firmware_checksum, created_at, owner_email) "
-                "VALUES (?,?,?,?,?)",
+                "VALUES (%s,%s,%s,%s,%s)",
                 (drone_id, key, firmware_checksum, self.clock(), _norm_email(owner_email)),
             )
             self._audit(drone_id, "drone_created")
         return key
 
     def set_drone_status(self, drone_id: str, status: str) -> None:
-        with self.lock, self.db:
+        with self.lock, self._tx():
             self.db.execute(
-                "UPDATE drones SET status=? WHERE drone_id=?", (status, _norm_drone(drone_id))
+                "UPDATE drones SET status=%s WHERE drone_id=%s", (status, _norm_drone(drone_id))
             )
             if status != "active":
                 self.db.execute(
-                    "UPDATE sessions SET revoked=1 WHERE drone_id=?", (_norm_drone(drone_id),)
+                    "UPDATE sessions SET revoked=TRUE WHERE drone_id=%s", (_norm_drone(drone_id),)
                 )
             self._audit(_norm_drone(drone_id), f"status:{status}")
 
@@ -450,8 +458,8 @@ class AuthService:
         write_pass = secrets.token_urlsafe(32)
         now = self.clock()
         self.db.execute(
-            "UPDATE drones SET write_flag=1, write_until=?, write_purpose=?, write_pass_hash=?, "
-            "write_device=? WHERE drone_id=?",
+            "UPDATE drones SET write_flag=TRUE, write_until=%s, write_purpose=%s, write_pass_hash=%s, "
+            "write_device=%s WHERE drone_id=%s",
             (now + WRITE_WINDOW_S, purpose, _sha256(write_pass), device_id, drone["drone_id"]),
         )
         self._audit(drone["drone_id"], f"write_open:{purpose}", device_id)
@@ -467,15 +475,18 @@ class AuthService:
             raise ApiError(409, "already_registered", "This drone is already registered.")
         self._validate_username(username)
         self._validate_password(password)
-        if self.db.execute("SELECT 1 FROM drones WHERE username=?", (username,)).fetchone():
+        if self.db.execute(
+            "SELECT 1 FROM drones WHERE lower(username)=lower(%s)", (username,)
+        ).fetchone():
             raise ApiError(409, "username_taken", "This username is taken. Please choose another.")
         self.db.execute(
-            "UPDATE drones SET username=?, password_hash=?, registered_at=? WHERE drone_id=?",
+            "UPDATE drones SET username=%s, password_hash=%s, registered_at=%s WHERE drone_id=%s",
             (username, _hash_password(password), self.clock(), drone["drone_id"]),
         )
         self._close_write(drone["drone_id"])  # close immediately after a successful write
         self._audit(drone["drone_id"], "registered", device_id, username)
         drone = self._drone(drone["drone_id"])
+        assert drone is not None  # just updated inside this transaction
         self._mail(
             drone["owner_email"],
             "Welcome to Vimaana GCS",
@@ -495,29 +506,32 @@ class AuthService:
             (username,) = self._require(body, "username")
             self._validate_username(username)
             taken = self.db.execute(
-                "SELECT drone_id FROM drones WHERE username=?", (username,)
+                "SELECT drone_id FROM drones WHERE lower(username)=lower(%s)", (username,)
             ).fetchone()
             if taken and taken["drone_id"] != drone["drone_id"]:
                 raise ApiError(
                     409, "username_taken", "This username is taken. Please choose another."
                 )
             self.db.execute(
-                "UPDATE drones SET username=? WHERE drone_id=?", (username, drone["drone_id"])
+                "UPDATE drones SET username=%s WHERE drone_id=%s", (username, drone["drone_id"])
             )
             what = f"Your new username is: {username}"
         else:
             (password,) = self._require(body, "password")
             self._validate_password(password)
             self.db.execute(
-                "UPDATE drones SET password_hash=?, login_failures=0, login_locked_until=0 "
-                "WHERE drone_id=?",
+                "UPDATE drones SET password_hash=%s, login_failures=0, login_locked_until=0 "
+                "WHERE drone_id=%s",
                 (_hash_password(password), drone["drone_id"]),
             )
-            self.db.execute("UPDATE sessions SET revoked=1 WHERE drone_id=?", (drone["drone_id"],))
+            self.db.execute(
+                "UPDATE sessions SET revoked=TRUE WHERE drone_id=%s", (drone["drone_id"],)
+            )
             what = "Your password was changed. All other devices have been logged out."
         self._close_write(drone["drone_id"])  # close immediately after a successful write
         self.db.execute(
-            "INSERT OR REPLACE INTO recovery_grants VALUES (?,?,?)",
+            "INSERT INTO recovery_grants (drone_id, device_id, expires_at) VALUES (%s,%s,%s) "
+            "ON CONFLICT (drone_id, device_id) DO UPDATE SET expires_at=EXCLUDED.expires_at",
             (drone["drone_id"], device_id, self.clock() + RECOVERY_GRANT_S),
         )
         self._audit(drone["drone_id"], f"recovered:{purpose}", device_id)
@@ -553,25 +567,25 @@ class AuthService:
             failures = drone["login_failures"] + 1
             locked = now + LOGIN_LOCK_S if failures >= LOGIN_MAX_FAILURES else 0
             self.db.execute(
-                "UPDATE drones SET login_failures=?, login_locked_until=? WHERE drone_id=?",
+                "UPDATE drones SET login_failures=%s, login_locked_until=%s WHERE drone_id=%s",
                 (0 if locked else failures, locked, drone["drone_id"]),
             )
             self._audit(drone["drone_id"], "login_failed", device_id)
             raise bad
         self.db.execute(
-            "UPDATE drones SET login_failures=0, login_locked_until=0 WHERE drone_id=?",
+            "UPDATE drones SET login_failures=0, login_locked_until=0 WHERE drone_id=%s",
             (drone["drone_id"],),
         )
         if not need_key:
             self._audit(drone["drone_id"], "login", device_id)
             return self._new_session(drone, device_id, with_key=False)
         grant = self.db.execute(
-            "SELECT expires_at FROM recovery_grants WHERE drone_id=? AND device_id=?",
+            "SELECT expires_at FROM recovery_grants WHERE drone_id=%s AND device_id=%s",
             (drone["drone_id"], device_id),
         ).fetchone()
         if grant and now <= grant["expires_at"]:
             self.db.execute(
-                "DELETE FROM recovery_grants WHERE drone_id=? AND device_id=?",
+                "DELETE FROM recovery_grants WHERE drone_id=%s AND device_id=%s",
                 (drone["drone_id"], device_id),
             )
             self._audit(drone["drone_id"], "login_after_recovery", device_id)
@@ -594,7 +608,8 @@ class AuthService:
         if drone is None:
             raise ApiError(400, "otp_invalid", "No OTP was requested. Please log in again.")
         row = self.db.execute(
-            "SELECT * FROM otps WHERE drone_id=? AND purpose=?", (drone["drone_id"], PURPOSE_LOGIN)
+            "SELECT * FROM otps WHERE drone_id=%s AND purpose=%s",
+            (drone["drone_id"], PURPOSE_LOGIN),
         ).fetchone()
         if (
             row is None
@@ -610,9 +625,9 @@ class AuthService:
             )
         return self._new_session(drone, device_id, with_key=True)
 
-    def _session_row(self, token: str) -> sqlite3.Row | None:
+    def _session_row(self, token: str) -> Row | None:
         return self.db.execute(
-            "SELECT * FROM sessions WHERE token_hash=?", (_sha256(token),)
+            "SELECT * FROM sessions WHERE token_hash=%s", (_sha256(token),)
         ).fetchone()
 
     def session_check(self, token: str) -> dict[str, Any]:
@@ -635,7 +650,9 @@ class AuthService:
     def logout(self, token: str) -> dict[str, Any]:
         row = self._session_row(token)
         if row is not None:
-            self.db.execute("UPDATE sessions SET revoked=1 WHERE token_hash=?", (_sha256(token),))
+            self.db.execute(
+                "UPDATE sessions SET revoked=TRUE WHERE token_hash=%s", (_sha256(token),)
+            )
             self._audit(row["drone_id"], "logout", row["device_id"])
         return {"status": "logged_out"}
 
@@ -657,6 +674,7 @@ class AuthService:
         route = path[len(API_PREFIX) :]
         with self.lock:
             try:
+                self._ensure_connection()
                 if method == "GET" and route == "/health":
                     return 200, {"status": "ok", "server_time": int(self.clock())}
                 if method != "POST":
@@ -681,6 +699,14 @@ class AuthService:
                 # keeps the counters that must survive a failed attempt (wrong OTP, failed login).
                 self.db.commit()
                 return err.status, {"error": err.code, "message": err.message, **err.extra}
+            except psycopg.OperationalError:
+                # Database down or connection lost: nothing was saved; the next request reconnects.
+                with contextlib.suppress(Exception):
+                    self.db.rollback()
+                return 503, {
+                    "error": "db_unavailable",
+                    "message": "Server database is not available. Please try again shortly.",
+                }
             except Exception:
                 self.db.rollback()
                 raise
@@ -731,9 +757,22 @@ def make_server(service: AuthService, host: str, port: int) -> ThreadingHTTPServ
     return ThreadingHTTPServer((host, port), handler)
 
 
+def _describe_db(url: str) -> str:
+    """host:port/database, without the password."""
+    try:
+        info = conninfo_to_dict(url)
+    except psycopg.ProgrammingError:
+        return "invalid database URL"
+    return f"{info.get('host', 'localhost')}:{info.get('port', 5432)}/{info.get('dbname', '')}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Vimaana GCS account TEST server")
-    parser.add_argument("--db", default="vimaana_test.db", help="SQLite database file")
+    parser.add_argument(
+        "--database-url",
+        default=os.environ.get("VIMAANA_DATABASE_URL", DEFAULT_DATABASE_URL),
+        help="PostgreSQL URL (default: $VIMAANA_DATABASE_URL or %(default)s)",
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
     serve = sub.add_parser("serve", help="run the HTTP server")
     serve.add_argument("--host", default="0.0.0.0")
@@ -744,16 +783,33 @@ def main() -> int:
     add.add_argument("--key", help="64 hex chars; random if omitted")
     add.add_argument("--checksum", default="", help="firmware checksum")
     sub.add_parser("list", help="list drones")
+    reset = sub.add_parser("reset-db", help="delete ALL data and create empty tables")
+    reset.add_argument("--yes", action="store_true", help="confirm deleting everything")
     for name in ("block", "unblock"):
         p = sub.add_parser(name)
         p.add_argument("--drone-id", required=True)
     args = parser.parse_args()
 
-    service = AuthService(args.db)
+    if args.cmd == "reset-db" and not args.yes:
+        print("This deletes ALL drones, accounts and sessions. Run again with --yes to confirm.")
+        return 1
+    try:
+        service = AuthService(args.database_url)
+    except psycopg.OperationalError as err:
+        print(f"Cannot connect to PostgreSQL ({_describe_db(args.database_url)}):\n  {err}")
+        print(
+            "Check that PostgreSQL is running and the user, password and database exist (see README)."
+        )
+        return 1
+    if args.cmd == "reset-db":
+        service.reset_database()
+        print(f"Database {_describe_db(args.database_url)} reset: all tables are empty.")
+        return 0
     if args.cmd == "serve":
         server = make_server(service, args.host, args.port)
         print(
-            f"Vimaana TEST server on http://{args.host}:{args.port}{API_PREFIX}  (database: {args.db})"
+            f"Vimaana TEST server on http://{args.host}:{args.port}{API_PREFIX}  "
+            f"(PostgreSQL: {_describe_db(args.database_url)})"
         )
         print("OTP emails are printed here. Press Ctrl+C to stop.")
         with contextlib.suppress(KeyboardInterrupt):
@@ -762,7 +818,10 @@ def main() -> int:
     if args.cmd == "add-drone":
         try:
             key = service.add_drone(args.drone_id, args.email, args.key, args.checksum)
-        except (ValueError, sqlite3.IntegrityError) as err:
+        except psycopg.errors.UniqueViolation:
+            print(f"Error: drone {_norm_drone(args.drone_id)} already exists.")
+            return 1
+        except (ValueError, psycopg.IntegrityError) as err:
             print(f"Error: {err}")
             return 1
         print(f"Drone {_norm_drone(args.drone_id)} created for {_norm_email(args.email)}.")
@@ -770,8 +829,8 @@ def main() -> int:
         return 0
     if args.cmd == "list":
         for row in service.db.execute(
-            "SELECT drone_id, owner_email, status, username, write_flag FROM drones"
-        ):
+            "SELECT drone_id, owner_email, status, username, write_flag FROM drones ORDER BY drone_id"
+        ).fetchall():
             print(
                 f"{row['drone_id']:<16} {row['owner_email']:<32} {row['status']:<8} "
                 f"user={row['username'] or '-':<16} write_flag={row['write_flag']}"

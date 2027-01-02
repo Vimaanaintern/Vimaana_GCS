@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Tests for every rule of the Vimaana GCS account server.
 
+Needs a PostgreSQL database that the tests may wipe (every table is dropped and created again):
+    VIMAANA_TEST_DATABASE_URL  (default: postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs_test)
+
 Run:  python3 test_vimaana_auth_server.py -v
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import unittest
@@ -20,6 +24,22 @@ EMAIL = "buyer@example.com"
 KEY = "ab" * 32
 PHONE = "phone-1111"
 PHONE2 = "phone-2222"
+
+TEST_DATABASE_URL = os.environ.get(
+    "VIMAANA_TEST_DATABASE_URL", "postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs_test"
+)
+if TEST_DATABASE_URL == srv.DEFAULT_DATABASE_URL:
+    raise SystemExit(
+        "Refusing to run: the tests would wipe the main database. Use a separate test database."
+    )
+
+
+def fresh_service(clock=None) -> srv.AuthService:
+    """A service on an empty test database."""
+    kwargs = {"clock": clock} if clock else {}
+    svc = srv.AuthService(TEST_DATABASE_URL, mailer=lambda *a: None, **kwargs)
+    svc.reset_database()
+    return svc
 
 
 class FakeClock:
@@ -36,7 +56,8 @@ class FakeClock:
 class Base(unittest.TestCase):
     def setUp(self) -> None:
         self.clock = FakeClock()
-        self.svc = srv.AuthService(":memory:", clock=self.clock, mailer=lambda *a: None)
+        self.svc = fresh_service(self.clock)
+        self.addCleanup(self.svc.db.close)
         self.svc.add_drone(DRONE, EMAIL, KEY, "sha256:fw")
 
     # helpers ---------------------------------------------------------------
@@ -620,11 +641,82 @@ class SessionTests(Base):
         self.assertEqual(self.call("/session/check")[0], 401)
 
 
+class PostgresTests(Base):
+    """Things the PostgreSQL database itself guarantees."""
+
+    def test_data_survives_server_restart(self):
+        self.register()
+        again = srv.AuthService(TEST_DATABASE_URL, clock=self.clock, mailer=lambda *a: None)
+        self.addCleanup(again.db.close)
+        self.assertEqual(again._drone(DRONE)["username"], "pilot01")
+
+    def test_username_unique_ignoring_case_in_database(self):
+        self.register(username="Pilot01")
+        self.svc.add_drone("VT-SECOND-0002", "other@example.com", "cd" * 32)
+        with self.assertRaises(srv.psycopg.IntegrityError):
+            self.svc.db.execute(
+                "UPDATE drones SET username='pilot01' WHERE drone_id='VT-SECOND-0002'"
+            )
+        self.svc.db.rollback()
+
+    def test_database_rejects_bad_values(self):
+        for sql in (
+            "UPDATE drones SET status='deleted'",
+            "UPDATE drones SET signing_key='not-hex'",
+            "UPDATE drones SET write_purpose='anything'",
+        ):
+            with self.subTest(sql=sql), self.assertRaises(srv.psycopg.IntegrityError):
+                self.svc.db.execute(sql)
+            self.svc.db.rollback()
+
+    def test_duplicate_drone_refused(self):
+        with self.assertRaises(srv.psycopg.IntegrityError):
+            self.svc.add_drone(DRONE, EMAIL)
+
+    def test_readable_views_hide_keys(self):
+        self.register()
+        row = self.svc.db.execute("SELECT * FROM drones_readable").fetchone()
+        self.assertEqual(row["username"], "pilot01")
+        self.assertNotIn("signing_key", row)
+        self.assertNotIn("password_hash", row)
+        events = [r["event"] for r in self.svc.db.execute("SELECT event FROM audit_readable")]
+        self.assertIn("registered", events)
+
+    def test_reconnects_after_database_connection_is_lost(self):
+        self.register()
+        pid = self.svc.db.info.backend_pid
+        with srv.psycopg.connect(TEST_DATABASE_URL, autocommit=True) as admin:
+            admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+        status, payload = self.call(
+            "/login",
+            {"drone_id": DRONE, "username": "pilot01", "password": "Secret123", "device_id": PHONE},
+        )
+        if status == 503:  # the lost connection is noticed on this request; the next one reconnects
+            self.assertEqual(payload["error"], "db_unavailable")
+            status, payload = self.call(
+                "/login",
+                {
+                    "drone_id": DRONE,
+                    "username": "pilot01",
+                    "password": "Secret123",
+                    "device_id": PHONE,
+                },
+            )
+        self.assertEqual(status, 200, payload)
+        self.assertNotEqual(self.svc.db.info.backend_pid, pid)
+
+    def test_reset_database_empties_everything(self):
+        self.register()
+        self.svc.reset_database()
+        self.assertIsNone(self.svc._drone(DRONE))
+
+
 class HttpTests(unittest.TestCase):
     """One real round trip over HTTP, the way the app talks to the server."""
 
     def test_http_round_trip(self):
-        svc = srv.AuthService(":memory:", mailer=lambda *a: None)
+        svc = fresh_service()
+        self.addCleanup(svc.db.close)
         svc.add_drone(DRONE, EMAIL, KEY)
         server = srv.make_server(svc, "127.0.0.1", 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -646,6 +738,7 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 400)
         finally:
             server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

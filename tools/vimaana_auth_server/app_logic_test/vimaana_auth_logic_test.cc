@@ -45,7 +45,7 @@ private:
     QProcess _server;
     QByteArray _serverOut;
     QString _url;
-    QString _db;
+    QString _db;  ///< PostgreSQL URL of the test database
     FakeApp _app;
     std::unique_ptr<VimaanaAuthManager> _auth;
     qint64 _clockOffset = 0;
@@ -71,9 +71,9 @@ private:
     void cli(const QStringList& args)
     {
         QProcess p;
-        p.start(QStringLiteral("python3"),
-                QStringList{QStringLiteral(VIMAANA_SERVER_DIR "/vimaana_auth_server.py"), QStringLiteral("--db"), _db} +
-                    args);
+        p.start(QStringLiteral("python3"), QStringList{QStringLiteral(VIMAANA_SERVER_DIR "/vimaana_auth_server.py"),
+                                                       QStringLiteral("--database-url"), _db} +
+                                               args);
         QVERIFY(p.waitForFinished(15000));
         QCOMPARE(p.exitCode(), 0);
     }
@@ -143,7 +143,10 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("VimaanaAuthTest"));
         QStandardPaths::setTestModeEnabled(true);
         QSettings().clear();
-        _db = _tmp.filePath(QStringLiteral("test.db"));
+        // PostgreSQL test database: wiped at the start of every run.
+        _db = qEnvironmentVariable("VIMAANA_TEST_DATABASE_URL",
+                                   QStringLiteral("postgresql://vimaana:vimaana-test@localhost:5432/vimaana_gcs_test"));
+        cli({QStringLiteral("reset-db"), QStringLiteral("--yes")});
         cli({QStringLiteral("add-drone"), QStringLiteral("--drone-id"), kDrone, QStringLiteral("--email"), kEmail,
              QStringLiteral("--key"), kKey});
 
@@ -158,7 +161,7 @@ private slots:
         _server.setProcessChannelMode(QProcess::MergedChannels);
         _server.start(QStringLiteral("python3"),
                       {QStringLiteral("-u"), QStringLiteral(VIMAANA_SERVER_DIR "/vimaana_auth_server.py"),
-                       QStringLiteral("--db"), _db, QStringLiteral("serve"), QStringLiteral("--host"),
+                       QStringLiteral("--database-url"), _db, QStringLiteral("serve"), QStringLiteral("--host"),
                        QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QString::number(port)});
         QVERIFY(_server.waitForStarted());
         QVERIFY(QTest::qWaitFor([this] { return _serverOut.contains("TEST server on"); }, 8000));
